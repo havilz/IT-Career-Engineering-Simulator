@@ -15,6 +15,7 @@ signal door_changed(side: String, state: Door)
 var doors := {"front": Door.LOCKED, "rear": Door.LOCKED}
 var panels := {"left": true, "right": true}
 var _installed := {}  # Node3D -> {u, size, side}
+var _selected_interaction_highlight: MeshInstance3D
 
 
 func _ready() -> void:
@@ -77,6 +78,45 @@ func _create_handle_interaction_area(part: String, handle_name: String) -> void:
 
 func _part(node_name: String) -> Node3D:
 	return find_child(node_name, true, false) as Node3D
+
+
+func set_selected_interaction_part(part: String) -> void:
+	if _selected_interaction_highlight != null and is_instance_valid(_selected_interaction_highlight):
+		_selected_interaction_highlight.queue_free()
+	_selected_interaction_highlight = null
+	if part.is_empty():
+		return
+	var area := find_child("RackInteract_%s" % part, true, false) as Area3D
+	if area == null:
+		return
+	var collision := area.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if collision == null or not collision.shape is BoxShape3D:
+		return
+	var marker := MeshInstance3D.new()
+	marker.name = "SelectedPartHighlight"
+	var box := BoxMesh.new()
+	box.size = (collision.shape as BoxShape3D).size + Vector3(0.025, 0.025, 0.025)
+	marker.mesh = box
+	marker.position = collision.position
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.wireframe = true
+	material.no_depth_test = true
+	material.albedo_color = Color(0.12, 1.0, 0.24, 0.95)
+	material.emission_enabled = true
+	material.emission = Color(0.08, 1.0, 0.18)
+	marker.material_override = material
+	area.add_child(marker)
+	_selected_interaction_highlight = marker
+
+
+func get_installed_device(u: int, side: String) -> Node3D:
+	for device: Node3D in _installed.keys():
+		var info: Dictionary = _installed[device]
+		if int(info.get("u", 0)) == u and str(info.get("side", "")) == side:
+			return device
+	return null
 
 
 ## State pintu mengikuti urutan: terkunci -> terbuka kunci -> terbuka -> tertutup -> terkunci.

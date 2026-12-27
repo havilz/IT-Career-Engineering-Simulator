@@ -25,7 +25,7 @@ signal drop_requested()
 @onready var _interact_ray: RayCast3D = $CameraPivot/SpringArm3D/Camera3D/InteractRay
 @onready var _body_visual: Node3D = $Model
 @onready var _idle_animation: AnimationPlayer = _body_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
-@onready var _hold_anchor: Node3D = $CameraPivot/HoldAnchor
+@onready var _hold_anchor: Node3D = $Model/HoldAnchor
 
 var _camera_mode: CameraMode = CameraMode.FPS
 var _pitch: float = -0.1
@@ -159,10 +159,14 @@ func get_hold_anchor() -> Node3D:
 
 
 func get_drop_world_position() -> Vector3:
-	var forward: Vector3 = -global_transform.basis.z
+	var forward := get_facing_direction()
 	forward.y = 0.0
 	forward = forward.normalized()
 	return global_position + forward * 1.15 + Vector3(0.0, 0.2, 0.0)
+
+
+func get_facing_direction() -> Vector3:
+	return _body_visual.global_basis.z.normalized()
 
 
 func _get_combined_move_input() -> Vector2:
@@ -183,46 +187,75 @@ func _get_combined_move_input() -> Vector2:
 
 
 func _update_focus_target() -> void:
-	_interact_ray.force_raycast_update()
 	var new_target: Node = null
 	_focused_collider = null
-	if _interact_ray.is_colliding():
-		var collider: Object = _interact_ray.get_collider()
-		if collider is Node:
-			var node: Node = collider
+	var space_state := get_world_3d().direct_space_state
+	var exclusions: Array[RID] = [get_rid()]
+	var facing := get_facing_direction()
+	var best_distance := INF
+	for height in [1.25, 0.88, 0.055]:
+		var ray_origin: Vector3 = global_position + Vector3.UP * float(height)
+		var ray_end: Vector3 = ray_origin + facing * interact_distance
+		var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end, _interact_ray.collision_mask, exclusions)
+		query.collide_with_areas = true
+		var hit := space_state.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var collider: Object = hit.get("collider")
+		if not collider is Node:
+			continue
+		var node := collider as Node
+		var target: Node = _get_interactable_owner(node)
+		if target == null:
+			continue
+		var distance := global_position.distance_to(hit["position"])
+		if distance < best_distance:
+			best_distance = distance
 			_focused_collider = node
-			if node.has_meta("interactable_owner"):
-				var owner_obj: Variant = node.get_meta("interactable_owner")
-				if owner_obj is Node:
-					new_target = owner_obj
-			elif node.is_in_group("interactable"):
-				new_target = node
+			new_target = target
 
-	var assisted_handle := _get_aim_assisted_handle()
-	if assisted_handle != null:
-		_focused_collider = assisted_handle
-		var owner_obj: Variant = assisted_handle.get_meta("interactable_owner", null)
-		new_target = owner_obj as Node if owner_obj is Node else null
+	if new_target == null:
+		var assisted_handle := _get_aim_assisted_handle()
+		if assisted_handle != null:
+			_focused_collider = assisted_handle
+			new_target = _get_interactable_owner(assisted_handle)
 
 	if new_target != _focused_target:
 		_focused_target = new_target
 		focused_target_changed.emit(_focused_target)
 
 
+func _get_interactable_owner(node: Node) -> Node:
+	var current: Node = node
+	while current != null:
+		if current.has_meta("interactable_owner"):
+			var owner_obj: Variant = current.get_meta("interactable_owner")
+			if owner_obj is Node:
+				return owner_obj
+		if current.is_in_group("interactable"):
+			return current
+		current = current.get_parent()
+	return null
+
+
 func _get_aim_assisted_handle() -> Area3D:
-	var screen_center := get_viewport().get_visible_rect().size * 0.5
+	var ray_origin := global_position + Vector3.UP * 1.0
+	var facing := get_facing_direction()
 	var nearest: Area3D = null
-	var nearest_distance := 88.0
+	var nearest_score := INF
 	for candidate in get_tree().get_nodes_in_group("interaction_aim_assist"):
 		if not candidate is Area3D or not candidate.is_inside_tree():
 			continue
 		var area := candidate as Area3D
-		var world_position := area.global_position
-		if _camera.is_position_behind(world_position) or _camera.global_position.distance_to(world_position) > interact_distance:
+		var offset := area.global_position - ray_origin
+		var forward_distance := Vector2(offset.x, offset.z).dot(Vector2(facing.x, facing.z))
+		if forward_distance < 0.0 or forward_distance > interact_distance or absf(offset.y) > 1.4:
 			continue
-		var screen_position := _camera.unproject_position(world_position)
-		var distance_to_center := screen_position.distance_to(screen_center)
-		if distance_to_center < nearest_distance:
-			nearest_distance = distance_to_center
+		var lateral := Vector2(offset.x, offset.z) - Vector2(facing.x, facing.z) * forward_distance
+		if lateral.length() > 0.65:
+			continue
+		var score := forward_distance + lateral.length() * 2.0 + absf(offset.y) * 0.2
+		if score < nearest_score:
+			nearest_score = score
 			nearest = area
 	return nearest

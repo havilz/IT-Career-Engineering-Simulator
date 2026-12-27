@@ -6,6 +6,7 @@ const RackController = preload("res://src/presentation/world/rack_controller.gd"
 @onready var _hud: TouchControlsHud = $TouchControlsHud
 @onready var _switch: NetworkSwitchController = $Switch
 @onready var _switch24: Node = $Switch24
+@onready var _pdu: PduController = $Pdu
 @onready var _rack: Node = $Rack
 
 var _carry_state := CarryState.new()
@@ -18,6 +19,8 @@ var _ghost_materials: Array[StandardMaterial3D] = []
 var _rack_install_mode: bool = false
 var _rack_install_side: String = "front"
 var _rack_install_u: int = 42
+var _selected_rack_part: String = ""
+var _rack_panel_dismissed: bool = false
 
 
 func _ready() -> void:
@@ -28,6 +31,8 @@ func _ready() -> void:
 	_hud.jump_pressed.connect(_player.request_jump)
 	_hud.camera_toggle_pressed.connect(_player.toggle_camera_mode)
 	_hud.rack_unit_scroll.connect(_on_rack_unit_scroll)
+	_hud.rack_part_selected.connect(_on_rack_part_selected)
+	_hud.rack_panel_closed.connect(_on_rack_panel_closed)
 	_player.focused_target_changed.connect(_on_focused_target_changed)
 	_player.interact_requested.connect(_on_interact_requested)
 	_player.drop_requested.connect(_on_pickup_drop_requested)
@@ -55,10 +60,14 @@ func _on_interact_requested(target: Node) -> void:
 		_confirm_rack_install()
 		return
 	if target == _rack:
+		var selected_part := _get_rack_part()
 		if _carry_state.is_holding_item() and _can_install_held_device():
-			_request_rack_install_mode()
+			if selected_part.begins_with("slot_"):
+				_install_held_device(selected_part)
+			else:
+				_request_rack_install_mode()
 			return
-		var part := _get_rack_part()
+		var part := selected_part
 		if part == "front_door" or part == "rear_door":
 			_toggle_rack_door("front" if part == "front_door" else "rear")
 		elif part == "panel_left" or part == "panel_right":
@@ -85,6 +94,13 @@ func _on_interact_requested(target: Node) -> void:
 		else:
 			_switch24.call("set_power", 0)
 			_hud.show_feedback("Switch 24 port dimatikan.")
+	elif target == _pdu:
+		if _pdu.power == PduController.Power.OFF:
+			_pdu.set_power(PduController.Power.BOOTING)
+			_hud.show_feedback("PDU mulai booting.")
+		else:
+			_pdu.set_power(PduController.Power.OFF)
+			_hud.show_feedback("PDU dimatikan.")
 	else:
 		_hud.show_feedback("Arahkan ke switch terlebih dahulu.", true)
 
@@ -112,6 +128,19 @@ func _on_pickup_drop_requested() -> void:
 		return
 
 	var target := _player.get_focused_target()
+	if target == _rack:
+		var part := _get_rack_part()
+		if part.begins_with("slot_"):
+			var pieces := part.split("_")
+			if pieces.size() >= 3:
+				var installed := _rack.call("get_installed_device", int(pieces[2]), pieces[1]) as Node3D
+				if installed == null:
+					_hud.show_feedback("Slot ini kosong.", true)
+					return
+				target = installed
+		else:
+			_hud.show_feedback("Pilih slot U perangkat dari panel rack untuk mengambilnya.", true)
+			return
 	if not _is_carryable(target):
 		_hud.show_feedback("Arahkan ke benda yang bisa diambil terlebih dahulu.", true)
 		return
@@ -138,6 +167,21 @@ func _on_pickup_drop_requested() -> void:
 func _on_focused_target_changed(target: Node) -> void:
 	if _rack_install_mode:
 		return
+	if target == _rack:
+		if not _rack_panel_dismissed:
+			if _selected_rack_part.is_empty():
+				_selected_rack_part = _get_rack_part_from_collider()
+				if _selected_rack_part.is_empty():
+					_selected_rack_part = "front_door"
+			_rack.call("set_selected_interaction_part", _selected_rack_part)
+			_hud.show_rack_panel(_selected_rack_part)
+			_hud.set_rack_selection_text(_describe_rack_part(_selected_rack_part))
+	else:
+		_rack_panel_dismissed = false
+		if not _selected_rack_part.is_empty():
+			_rack.call("set_selected_interaction_part", "")
+		_selected_rack_part = ""
+		_hud.hide_rack_panel()
 	if _carry_state.is_holding_item():
 		if target == _rack and _can_install_held_device():
 			var side := _install_side_for_held_device()
@@ -172,7 +216,7 @@ func _on_focused_target_changed(target: Node) -> void:
 			_hud.set_prompt_text("Arahkan ke pintu, panel samping, atau slot U rack.")
 	elif _is_carryable(target):
 		_hud.set_prompt_text("%s — Ambil (G)" % _get_display_name(target))
-	elif target == _switch or target == _switch24:
+	elif target == _switch or target == _switch24 or target == _pdu:
 		_hud.set_prompt_text("%s — Ubah daya (E)" % target.get("display_name"))
 	else:
 		_hud.set_prompt_text("Arahkan ke benda untuk mengambil (G), atau switch untuk interaksi (E).")
@@ -260,10 +304,10 @@ func _update_placement_preview() -> void:
 		_hud.set_prompt_text("Pasang %s di U%s (%s) — E" % [_get_display_name(_held_node), pieces[2], pieces[1]] if _can_install_held_device() else "Perangkat ini tidak bisa dipasang langsung di rail rack 42U.")
 		return
 	_placement_ghost.visible = true
-	var camera := _player.get_node("CameraPivot/SpringArm3D/Camera3D") as Camera3D
-	var viewport_center := get_viewport().get_visible_rect().size * 0.5
-	var ray_origin := camera.project_ray_origin(viewport_center)
-	var ray_end := ray_origin + camera.project_ray_normal(viewport_center) * 8.0
+	var model_forward: Vector3 = _player.get_facing_direction()
+	var ray_origin: Vector3 = _player.global_position + Vector3.UP * 1.2
+	var ray_direction: Vector3 = (model_forward + Vector3.DOWN * 0.45).normalized()
+	var ray_end: Vector3 = ray_origin + ray_direction * 8.0
 	var exclusions: Array[RID] = [_player.get_rid()]
 	var ray_query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end, 0xFFFFFFFF, exclusions)
 	ray_query.collide_with_areas = false
@@ -280,7 +324,7 @@ func _update_placement_preview() -> void:
 		else:
 			_placement_ghost.global_position = hit["position"]
 	else:
-		_placement_ghost.global_position = ray_origin + camera.project_ray_normal(viewport_center) * 2.5
+		_placement_ghost.global_position = ray_origin + ray_direction * 2.5
 
 	_placement_valid = valid_surface
 	_set_ghost_color(Color(0.12, 1.0, 0.28, 0.42) if valid_surface else Color(1.0, 0.12, 0.08, 0.38))
@@ -327,10 +371,56 @@ func _placement_overlaps_another_object(bounds: AABB) -> bool:
 
 
 func _get_rack_part() -> String:
+	if _player.get_focused_target() == _rack and not _selected_rack_part.is_empty():
+		return _selected_rack_part
+	return _get_rack_part_from_collider()
+
+
+func _get_rack_part_from_collider() -> String:
 	var collider := _player.get_focused_collider()
 	if collider != null and collider.has_meta("rack_part"):
 		return str(collider.get_meta("rack_part"))
 	return ""
+
+
+func _on_rack_part_selected(part: String) -> void:
+	if _player.get_focused_target() != _rack:
+		return
+	_selected_rack_part = part
+	_rack.call("set_selected_interaction_part", part)
+	_hud.set_rack_selection_text(_describe_rack_part(part))
+	if _rack_install_mode and part.begins_with("slot_"):
+		var pieces := part.split("_")
+		if pieces.size() >= 3 and pieces[1] == _rack_install_side:
+			_rack_install_u = int(pieces[2])
+			_update_rack_install_preview()
+		elif pieces.size() >= 3:
+			_hud.show_feedback("Perangkat ini dipasang dari sisi %s rack." % _rack_install_side, true)
+		return
+	_on_focused_target_changed(_rack)
+
+
+func _on_rack_panel_closed() -> void:
+	_rack_panel_dismissed = true
+	_selected_rack_part = ""
+	_rack.call("set_selected_interaction_part", "")
+	_hud.set_prompt_text("Panel rack ditutup. Arahkan kembali ke rack untuk membukanya.")
+
+
+func _describe_rack_part(part: String) -> String:
+	match part:
+		"front_door":
+			return "Dipilih: pintu depan"
+		"rear_door":
+			return "Dipilih: pintu belakang"
+		"panel_left":
+			return "Dipilih: panel kiri"
+		"panel_right":
+			return "Dipilih: panel kanan"
+	var pieces := part.split("_")
+	if pieces.size() >= 3 and pieces[0] == "slot":
+		return "Dipilih: slot U%s sisi %s" % [pieces[2], pieces[1]]
+	return "Dipilih: bagian rack"
 
 
 func _toggle_rack_door(side: String) -> void:

@@ -1,12 +1,10 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/presentation/ui/target_reticle.gd" id="2_target_reticle"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_network_switch_01.tscn" id="3_switch"]
-[ext_resource type="Script" path="res://src/presentation/ui/switch_test_panel.gd" id="4_switch_panel"]
 [ext_resource type="Script" path="res://src/presentation/world/world_interaction_controller.gd" id="5_world_controller"]
 [ext_resource type="PackedScene" path="res://scenes/ui/touch_controls_hud.tscn" id="6_touch_hud"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_network_switch_24_01.tscn" id="7_switch24"]
-[ext_resource type="Script" path="res://src/presentation/ui/switch_test_panel_24.gd" id="8_switch24_panel"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_server_rack_42u_01.tscn" id="10_rack"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_pdu_ap7921b_01.tscn" id="11_pdu"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="12_player"]
@@ -66,6 +64,7 @@ shape = SubResource("Shape_wall")
 
 [node name="FrontWall" type="MeshInstance3D" parent="Room"]
 position = Vector3(0, 2, 6)
+cast_shadow = 3
 mesh = SubResource("Mesh_wall")
 surface_material_override/0 = SubResource("Mat_room")
 
@@ -87,6 +86,7 @@ shape = SubResource("Shape_wall")
 [node name="RightWall" type="MeshInstance3D" parent="Room"]
 position = Vector3(6, 2, 0)
 rotation = Vector3(0, 1.5708, 0)
+cast_shadow = 3
 mesh = SubResource("Mesh_wall")
 surface_material_override/0 = SubResource("Mat_room")
 
@@ -152,13 +152,5 @@ theme_override_constants/outline_size = 4
 text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="SwitchTestPanel" type="CanvasLayer" parent="."]
-layer = 3
-script = ExtResource("4_switch_panel")
-
-[node name="Switch24TestPanel" type="CanvasLayer" parent="."]
-layer = 4
-script = ExtResource("8_switch24_panel")
 
 [node name="TouchControlsHud" parent="." instance=ExtResource("6_touch_hud")]

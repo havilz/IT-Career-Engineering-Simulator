@@ -27,6 +27,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_camera_pivot.rotation = Vector3(deg_to_rad(-isometric_camera_pitch_degrees), 0.0, 0.0)
 	_spring_arm.spring_length = isometric_camera_distance
+	_spring_arm.collision_mask = 0
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = isometric_camera_size
 	_body_visual.visible = true
