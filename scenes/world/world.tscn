@@ -1,0 +1,164 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/ui/target_reticle.gd" id="2_target_reticle"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/sm_network_switch_01.tscn" id="3_switch"]
+[ext_resource type="Script" path="res://src/presentation/ui/switch_test_panel.gd" id="4_switch_panel"]
+[ext_resource type="Script" path="res://src/presentation/world/world_interaction_controller.gd" id="5_world_controller"]
+[ext_resource type="PackedScene" path="res://scenes/ui/touch_controls_hud.tscn" id="6_touch_hud"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/sm_network_switch_24_01.tscn" id="7_switch24"]
+[ext_resource type="Script" path="res://src/presentation/ui/switch_test_panel_24.gd" id="8_switch24_panel"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/sm_server_rack_42u_01.tscn" id="10_rack"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/sm_pdu_ap7921b_01.tscn" id="11_pdu"]
+[ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="12_player"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_room"]
+albedo_color = Color(0.48, 0.52, 0.58, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_floor"]
+size = Vector3(12, 0.2, 12)
+
+[sub_resource type="BoxMesh" id="Mesh_wall"]
+size = Vector3(12, 4, 0.2)
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(12, 0.2, 12)
+
+[sub_resource type="BoxShape3D" id="Shape_wall"]
+size = Vector3(12, 4, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="Mat_switch_stand"]
+albedo_color = Color(0.24, 0.27, 0.32, 1)
+roughness = 0.82
+
+[sub_resource type="BoxMesh" id="Mesh_switch_stand"]
+size = Vector3(1.5, 0.86, 0.58)
+
+[sub_resource type="BoxShape3D" id="Shape_switch_stand"]
+size = Vector3(1.5, 0.86, 0.58)
+
+[node name="World" type="Node3D"]
+script = ExtResource("5_world_controller")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.872665, -0.523599, 0)
+shadow_enabled = true
+
+[node name="Room" type="StaticBody3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Room"]
+position = Vector3(0, -0.1, 0)
+mesh = SubResource("Mesh_floor")
+surface_material_override/0 = SubResource("Mat_room")
+
+[node name="FloorCollision" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, -0.1, 0)
+shape = SubResource("Shape_floor")
+
+[node name="BackWall" type="MeshInstance3D" parent="Room"]
+position = Vector3(0, 2, -6)
+mesh = SubResource("Mesh_wall")
+surface_material_override/0 = SubResource("Mat_room")
+
+[node name="BackWallCollision" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, 2, -6)
+shape = SubResource("Shape_wall")
+
+[node name="FrontWall" type="MeshInstance3D" parent="Room"]
+position = Vector3(0, 2, 6)
+mesh = SubResource("Mesh_wall")
+surface_material_override/0 = SubResource("Mat_room")
+
+[node name="FrontWallCollision" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, 2, 6)
+shape = SubResource("Shape_wall")
+
+[node name="LeftWall" type="MeshInstance3D" parent="Room"]
+position = Vector3(-6, 2, 0)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("Mesh_wall")
+surface_material_override/0 = SubResource("Mat_room")
+
+[node name="LeftWallCollision" type="CollisionShape3D" parent="Room"]
+position = Vector3(-6, 2, 0)
+rotation = Vector3(0, 1.5708, 0)
+shape = SubResource("Shape_wall")
+
+[node name="RightWall" type="MeshInstance3D" parent="Room"]
+position = Vector3(6, 2, 0)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("Mesh_wall")
+surface_material_override/0 = SubResource("Mat_room")
+
+[node name="RightWallCollision" type="CollisionShape3D" parent="Room"]
+position = Vector3(6, 2, 0)
+rotation = Vector3(0, 1.5708, 0)
+shape = SubResource("Shape_wall")
+
+[node name="SwitchStand" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.43, -2.5)
+
+[node name="StandMesh" type="MeshInstance3D" parent="SwitchStand"]
+mesh = SubResource("Mesh_switch_stand")
+surface_material_override/0 = SubResource("Mat_switch_stand")
+
+[node name="StandCollision" type="CollisionShape3D" parent="SwitchStand"]
+shape = SubResource("Shape_switch_stand")
+
+[node name="Switch" parent="." instance=ExtResource("3_switch")]
+position = Vector3(0.42, 0.872, -2.5)
+
+[node name="Switch24" parent="." instance=ExtResource("7_switch24")]
+position = Vector3(-0.45, 0.872, -2.5)
+
+[node name="Rack" parent="." instance=ExtResource("10_rack")]
+position = Vector3(2.25, 0, -3.5)
+
+[node name="Pdu" parent="." instance=ExtResource("11_pdu")]
+position = Vector3(1.25, 0.055, -1.1)
+
+[node name="Player" parent="." instance=ExtResource("12_player")]
+
+[node name="TargetReticle" type="CanvasLayer" parent="."]
+script = ExtResource("2_target_reticle")
+
+[node name="Reticle" type="ColorRect" parent="TargetReticle"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -3.5
+offset_top = -3.5
+offset_right = 3.5
+offset_bottom = 3.5
+mouse_filter = 2
+color = Color(1, 1, 1, 0.9)
+
+[node name="TargetLabel" type="Label" parent="TargetReticle"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = 14.0
+offset_right = 180.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.35, 1, 0.5, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.07, 0.09, 1)
+theme_override_constants/outline_size = 4
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SwitchTestPanel" type="CanvasLayer" parent="."]
+layer = 3
+script = ExtResource("4_switch_panel")
+
+[node name="Switch24TestPanel" type="CanvasLayer" parent="."]
+layer = 4
+script = ExtResource("8_switch24_panel")
+
+[node name="TouchControlsHud" parent="." instance=ExtResource("6_touch_hud")]

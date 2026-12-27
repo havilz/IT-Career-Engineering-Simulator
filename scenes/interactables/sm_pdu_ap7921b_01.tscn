@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/world/pdu_controller.gd" id="1_controller"]
+[ext_resource type="PackedScene" path="res://assets/models/PDU Rack 1U — APC AP7921B/PDU_1U_AP7921B.glb" id="2_model"]
+
+[sub_resource type="BoxShape3D" id="Shape_interaction"]
+size = Vector3(0.49, 0.052, 0.12)
+
+[node name="SM_PDU_AP7921B_01" type="Node3D"]
+script = ExtResource("1_controller")
+
+[node name="PDU1UAP7921B" parent="." instance=ExtResource("2_model")]
+
+[node name="InteractionBody" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractionBody"]
+shape = SubResource("Shape_interaction")

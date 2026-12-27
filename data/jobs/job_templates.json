@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "jobs": [
+    {
+      "id": "job_ssh_setup_01",
+      "title": "Rakit & Aktifkan SSH Server Dasar",
+      "client": "CV Nusantara Tech",
+      "description": "Rakit server 2U hingga siap boot, pasang di rack, sambungkan listrik & LAN ke switch, install OS virtual, dan pastikan layanan SSH aktif.",
+      "reward_money": 450,
+      "reward_xp": 120,
+      "reward_reputation": 10,
+      "requirements": {
+        "hardware_boot_ok": true,
+        "min_ram_gb": 16,
+        "mounted_in_rack": true,
+        "powered": true,
+        "network_link_up": true,
+        "os_installed": true,
+        "required_services": ["ssh"]
+      }
+    },
+    {
+      "id": "job_nginx_deploy_02",
+      "title": "Deploy Web Server Nginx",
+      "client": "Studio Kreatif Lokal",
+      "description": "Siapkan server dengan minimal 16GB RAM, pasang paket Nginx di OS virtual, aktifkan layanan HTTP, dan pastikan server dapat diakses via jaringan.",
+      "reward_money": 650,
+      "reward_xp": 180,
+      "reward_reputation": 15,
+      "requirements": {
+        "hardware_boot_ok": true,
+        "min_ram_gb": 16,
+        "mounted_in_rack": true,
+        "powered": true,
+        "network_link_up": true,
+        "os_installed": true,
+        "required_services": ["ssh", "nginx"]
+      }
+    },
+    {
+      "id": "job_ram_upgrade_03",
+      "title": "Upgrade Memori Server 32GB",
+      "client": "Toko Online Maju Jaya",
+      "description": "Pastikan server terpasang dengan total RAM minimal 32GB, lulus boot check, terhubung ke jaringan, dan layanan SSH + Nginx berjalan sehat.",
+      "reward_money": 850,
+      "reward_xp": 240,
+      "reward_reputation": 20,
+      "requirements": {
+        "hardware_boot_ok": true,
+        "min_ram_gb": 32,
+        "mounted_in_rack": true,
+        "powered": true,
+        "network_link_up": true,
+        "os_installed": true,
+        "required_services": ["ssh", "nginx"]
+      }
+    }
+  ]
+}

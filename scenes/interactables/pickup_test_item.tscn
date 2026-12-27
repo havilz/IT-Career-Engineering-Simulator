@@ -1,0 +1,38 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/world/interactable_item.gd" id="1_item"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_item"]
+albedo_color = Color(0.12, 0.32, 0.5, 1)
+metallic = 0.15
+roughness = 0.48
+
+[sub_resource type="BoxMesh" id="Mesh_item"]
+size = Vector3(0.34, 0.16, 0.22)
+
+[sub_resource type="BoxShape3D" id="Shape_item"]
+size = Vector3(0.42, 0.22, 0.3)
+
+[node name="PickupTestItem" type="Node3D"]
+script = ExtResource("1_item")
+item_id = "lan_cable_01"
+display_name = "Kabel LAN"
+category = "cable_ethernet"
+
+[node name="CableCoilPlaceholder" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.1, 0)
+mesh = SubResource("Mesh_item")
+surface_material_override/0 = SubResource("Mat_item")
+
+[node name="Label" type="Label3D" parent="."]
+position = Vector3(0, 0.24, 0)
+pixel_size = 0.0015
+billboard = 1
+text = "KABEL LAN"
+font_size = 40
+outline_size = 6
+
+[node name="PickupArea" type="Area3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PickupArea"]
+shape = SubResource("Shape_item")

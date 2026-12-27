@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "chassis_2u_basic",
+      "name": "Chassis Server 2U Standar",
+      "category": "chassis",
+      "supported_form_factors": ["ATX", "mATX"],
+      "max_storage_bays": 2,
+      "power_watts": 0
+    },
+    {
+      "id": "mb_lga1700_ddr4",
+      "name": "Motherboard Server LGA1700 (DDR4)",
+      "category": "motherboard",
+      "form_factor": "mATX",
+      "socket": "LGA1700",
+      "ram_type": "DDR4",
+      "ram_slots": 2,
+      "storage_interfaces": ["SATA", "NVME"],
+      "power_watts": 35
+    },
+    {
+      "id": "mb_am4_ddr4",
+      "name": "Motherboard Server AM4 (DDR4, SATA Only)",
+      "category": "motherboard",
+      "form_factor": "mATX",
+      "socket": "AM4",
+      "ram_type": "DDR4",
+      "ram_slots": 2,
+      "storage_interfaces": ["SATA"],
+      "power_watts": 35
+    },
+    {
+      "id": "cpu_i5_12400",
+      "name": "CPU Quad/Hexa Core LGA1700",
+      "category": "cpu",
+      "socket": "LGA1700",
+      "power_watts": 65
+    },
+    {
+      "id": "cpu_ryzen5_5600",
+      "name": "CPU Hexa Core AM4",
+      "category": "cpu",
+      "socket": "AM4",
+      "power_watts": 65
+    },
+    {
+      "id": "cooler_air_basic",
+      "name": "CPU Cooler Udara Standar",
+      "category": "cooler",
+      "supported_sockets": ["LGA1700", "AM4"],
+      "power_watts": 5
+    },
+    {
+      "id": "thermal_paste_basic",
+      "name": "Thermal Paste (1x pakai)",
+      "category": "thermal_paste",
+      "power_watts": 0
+    },
+    {
+      "id": "ram_ddr4_16gb",
+      "name": "RAM ECC DDR4 16GB",
+      "category": "ram",
+      "ram_type": "DDR4",
+      "capacity_gb": 16,
+      "power_watts": 5
+    },
+    {
+      "id": "ram_ddr5_16gb",
+      "name": "RAM DDR5 16GB",
+      "category": "ram",
+      "ram_type": "DDR5",
+      "capacity_gb": 16,
+      "power_watts": 6
+    },
+    {
+      "id": "ssd_nvme_512gb",
+      "name": "SSD NVMe 512GB",
+      "category": "storage",
+      "interface": "NVME",
+      "capacity_gb": 512,
+      "power_watts": 6
+    },
+    {
+      "id": "ssd_sata_512gb",
+      "name": "SSD SATA 512GB",
+      "category": "storage",
+      "interface": "SATA",
+      "capacity_gb": 512,
+      "power_watts": 4
+    },
+    {
+      "id": "psu_100w_weak",
+      "name": "PSU 100W (Daya Rendah)",
+      "category": "psu",
+      "wattage": 100,
+      "power_watts": 0
+    },
+    {
+      "id": "psu_550w_basic",
+      "name": "PSU Server 550W",
+      "category": "psu",
+      "wattage": 550,
+      "power_watts": 0
+    }
+  ]
+}

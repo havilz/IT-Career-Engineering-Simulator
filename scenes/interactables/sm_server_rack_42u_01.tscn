@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/world/rack_controller.gd" id="1_controller"]
+[ext_resource type="PackedScene" path="res://assets/models/rack-42U/Server_Rack_42U.glb" id="2_model"]
+
+[sub_resource type="BoxShape3D" id="Shape_rack_body"]
+size = Vector3(0.62, 1.99, 1.07)
+
+[node name="SM_ServerRack_42U_01" type="Node3D"]
+script = ExtResource("1_controller")
+
+[node name="RackModel" parent="." instance=ExtResource("2_model")]
+
+[node name="RackBody" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.995, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RackBody"]
+shape = SubResource("Shape_rack_body")

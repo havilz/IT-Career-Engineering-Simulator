@@ -1,0 +1,119 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/ui/touch_controls_hud.gd" id="1_hud"]
+
+[node name="TouchControlsHud" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1_hud")
+
+[node name="LookZone" type="Control" parent="." unique_name_in_owner=true]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="MovePad" type="Control" parent="." unique_name_in_owner=true]
+anchors_preset = 1
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 0.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -184.0
+offset_right = 184.0
+offset_bottom = -24.0
+mouse_filter = 0
+
+[node name="PadBackground" type="ColorRect" parent="MovePad"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.1, 0.14, 0.19, 0.55)
+
+[node name="MoveKnob" type="ColorRect" parent="MovePad" unique_name_in_owner=true]
+position = Vector2(52, 52)
+size = Vector2(56, 56)
+mouse_filter = 2
+color = Color(0.55, 0.72, 0.9, 0.8)
+
+[node name="PromptLabel" type="Label" parent="." unique_name_in_owner=true]
+anchors_preset = 10
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 18.0
+offset_right = 300.0
+offset_bottom = 52.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.07, 0.09, 1)
+theme_override_constants/outline_size = 4
+horizontal_alignment = 1
+
+[node name="HeldLabel" type="Label" parent="." unique_name_in_owner=true]
+anchors_preset = 1
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 18.0
+offset_top = 58.0
+offset_right = 280.0
+offset_bottom = 86.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.07, 0.09, 1)
+theme_override_constants/outline_size = 4
+text = "Tangan: kosong"
+
+[node name="FeedbackLabel" type="Label" parent="." unique_name_in_owner=true]
+anchors_preset = 10
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -320.0
+offset_top = 64.0
+offset_right = 320.0
+offset_bottom = 112.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.95, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.07, 0.09, 1)
+theme_override_constants/outline_size = 4
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ActionButtons" type="HBoxContainer" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -450.0
+offset_top = -96.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="InteractButton" type="Button" parent="ActionButtons" unique_name_in_owner=true]
+custom_minimum_size = Vector2(100, 68)
+text = "Interaksi\nE"
+
+[node name="DropButton" type="Button" parent="ActionButtons" unique_name_in_owner=true]
+custom_minimum_size = Vector2(84, 68)
+text = "Ambil / Taruh\nG"
+
+[node name="CameraButton" type="Button" parent="ActionButtons" unique_name_in_owner=true]
+visible = false
+custom_minimum_size = Vector2(112, 68)
+text = "Kamera: FPP\nV"
+
+[node name="JumpButton" type="Button" parent="ActionButtons" unique_name_in_owner=true]
+custom_minimum_size = Vector2(84, 68)
+text = "Lompat\nSpace"
