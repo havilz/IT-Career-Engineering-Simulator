@@ -1,6 +1,6 @@
 class_name CharacterController
 extends PlayerController
-## Character-specific controller built from the supplied XBot controller.
+## Character-specific controller for the supplied male character model.
 ## Extends the game's player controls so camera, touch, and interaction signals stay connected.
 
 @export var walk_speed := 1.5
@@ -32,7 +32,7 @@ func _ready() -> void:
 	_camera.size = isometric_camera_size
 	_body_visual.visible = true
 	if anim == null:
-		push_error("XBot tidak memiliki AnimationPlayer.")
+		push_error("Model karakter tidak memiliki AnimationPlayer.")
 		return
 	for animation_name in ["idle", "walk", "run", "sit_floor", "sit_chair"]:
 		if anim.has_animation(animation_name):
@@ -83,7 +83,10 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if anim == null:
 		return
-	if moving:
+	var look_input := get_look_input()
+	if look_input.length_squared() > 0.01:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(look_input.x, look_input.y), 10.0 * delta)
+	elif moving:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(input_vec.x, input_vec.y), 10.0 * delta)
 	if not is_on_floor():
 		anim.speed_scale = 0.3

@@ -1,6 +1,30 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/presentation/ui/touch_controls_hud.gd" id="1_hud"]
+
+[sub_resource type="StyleBoxFlat" id="AnalogBase"]
+bg_color = Color(0.1, 0.14, 0.19, 0.55)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 0.78, 0.88, 0.45)
+corner_radius_top_left = 80
+corner_radius_top_right = 80
+corner_radius_bottom_right = 80
+corner_radius_bottom_left = 80
+
+[sub_resource type="StyleBoxFlat" id="AnalogKnob"]
+bg_color = Color(0.55, 0.72, 0.9, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.92, 1, 0.8)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
 
 [node name="TouchControlsHud" type="CanvasLayer"]
 layer = 2
@@ -26,20 +50,49 @@ offset_right = 184.0
 offset_bottom = -24.0
 mouse_filter = 0
 
-[node name="PadBackground" type="ColorRect" parent="MovePad"]
+[node name="PadBackground" type="Panel" parent="MovePad"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.1, 0.14, 0.19, 0.55)
+theme_override_styles/panel = SubResource("AnalogBase")
 
-[node name="MoveKnob" type="ColorRect" parent="MovePad" unique_name_in_owner=true]
+[node name="MoveKnob" type="Panel" parent="MovePad" unique_name_in_owner=true]
 position = Vector2(52, 52)
 size = Vector2(56, 56)
 mouse_filter = 2
-color = Color(0.55, 0.72, 0.9, 0.8)
+theme_override_styles/panel = SubResource("AnalogKnob")
+
+[node name="LookPad" type="Control" parent="." unique_name_in_owner=true]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -184.0
+offset_top = -184.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 0
+
+[node name="LookPadBackground" type="Panel" parent="LookPad"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("AnalogBase")
+
+[node name="LookKnob" type="Panel" parent="LookPad" unique_name_in_owner=true]
+position = Vector2(52, 52)
+size = Vector2(56, 56)
+mouse_filter = 2
+theme_override_styles/panel = SubResource("AnalogKnob")
 
 [node name="PromptLabel" type="Label" parent="." unique_name_in_owner=true]
 anchors_preset = 10
@@ -87,6 +140,7 @@ horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="ActionButtons" type="HBoxContainer" parent="."]
+visible = false
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0

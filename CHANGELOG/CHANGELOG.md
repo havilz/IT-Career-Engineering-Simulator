@@ -7,10 +7,16 @@ Format mengikuti gaya *Keep a Changelog* (`Added`, `Changed`, `Fixed`, `Verified
 
 ## [Unreleased] — Phase 4–6: Virtual OS, Jobs/Career, Persistence & Vertical Slice Hub
 
+### 2026-12-28
+
+#### Changed
+- **Model karakter player:** `scenes/characters/player.tscn` sekarang memakai `assets/models/human/male.glb`; model GLB lama dihapus dari folder aset. Node `Model`, collision, kamera isometrik, `HoldAnchor`, dan script `assets/models/human/character_controller.gd` dipertahankan. Nama animasi pada GLB cocok dengan animasi yang sudah dipakai controller (`idle`, `walk`, `run`, `sit_floor`, `sit_chair`). README aset terbaru disalin ke `assets/models/human/README.md` dan nama file disesuaikan.
+- **Kontrol analog mobile:** analog kiri menggerakkan karakter, analog kanan mengatur arah hadap dan menggeser ghost penempatan secara bebas saat membawa objek. Tombol aksi lama dan panel pemilihan rack tetap disembunyikan.
+
 ### 2026-12-27
 
 #### Changed
-- **Controller, animasi, dan kamera player:** `scenes/characters/player.tscn` memakai XBot dan `assets/models/human/character_controller.gd` sebagai script aktif. Controller menjaga API interaksi/touch game dan memutar animasi `idle`, `walk`, `run`, `sit_floor`, serta `sit_chair`. Kamera FPP/TPP diganti dengan sudut isometrik tetap. Placeholder LAN dilepas dari `world.tscn`.
+- **Controller, animasi, dan kamera player:** `scenes/characters/player.tscn` memakai model karakter sebelumnya dan `assets/models/human/character_controller.gd` sebagai script aktif. Controller menjaga API interaksi/touch game dan memutar animasi `idle`, `walk`, `run`, `sit_floor`, serta `sit_chair`. Kamera FPP/TPP diganti dengan sudut isometrik tetap. Placeholder LAN dilepas dari `world.tscn`.
 
 ### 2026-12-26
 

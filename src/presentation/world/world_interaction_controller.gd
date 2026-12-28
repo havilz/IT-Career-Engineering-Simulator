@@ -1,6 +1,9 @@
 extends Node3D
 
 const RackController = preload("res://src/presentation/world/rack_controller.gd")
+const PLACEMENT_CURSOR_SPEED := 2.0
+const PLACEMENT_CURSOR_RADIUS := 3.0
+const PLACEMENT_MIN_DISTANCE := 0.75
 
 @onready var _player: PlayerController = $Player
 @onready var _hud: TouchControlsHud = $TouchControlsHud
@@ -15,6 +18,8 @@ var _held_node: Node3D = null
 var _held_original_parent: Node = null
 var _placement_ghost: Node3D = null
 var _placement_valid: bool = false
+var _placement_stick_input: Vector2 = Vector2.ZERO
+var _placement_offset: Vector3 = Vector3(0.0, 0.0, -1.15)
 var _ghost_materials: Array[StandardMaterial3D] = []
 var _rack_install_mode: bool = false
 var _rack_install_side: String = "front"
@@ -26,6 +31,7 @@ var _rack_panel_dismissed: bool = false
 func _ready() -> void:
 	_hud.move_input_changed.connect(_player.set_move_input)
 	_hud.look_delta_emitted.connect(_on_look_delta)
+	_hud.look_input_changed.connect(_on_look_input_changed)
 	_hud.interact_pressed.connect(_player.request_interact)
 	_hud.drop_pressed.connect(_player.request_drop)
 	_hud.jump_pressed.connect(_player.request_jump)
@@ -42,10 +48,11 @@ func _ready() -> void:
 	_on_focused_target_changed(_player.get_focused_target())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _rack_install_mode:
 		_update_rack_install_preview()
 	elif _held_node != null and is_instance_valid(_held_node):
+		_advance_placement_cursor(delta)
 		_update_placement_preview()
 	elif _player.get_focused_target() == _rack:
 		_on_focused_target_changed(_rack)
@@ -53,6 +60,11 @@ func _process(_delta: float) -> void:
 
 func _on_look_delta(delta: Vector2) -> void:
 	_player.add_look_delta(delta)
+
+
+func _on_look_input_changed(look_input: Vector2) -> void:
+	_player.set_look_input(look_input)
+	_placement_stick_input = look_input
 
 
 func _on_interact_requested(target: Node) -> void:
@@ -159,6 +171,7 @@ func _on_pickup_drop_requested() -> void:
 		_reparent_node_to_hold_anchor(target_3d)
 		_set_target_collidable(target_3d, false)
 		_create_placement_ghost(target_3d)
+		_reset_placement_cursor()
 	_hud.show_feedback(pickup_result.message, not pickup_result.ok)
 	_refresh_held_text()
 	_on_focused_target_changed(target)
@@ -304,13 +317,20 @@ func _update_placement_preview() -> void:
 		_hud.set_prompt_text("Pasang %s di U%s (%s) — E" % [_get_display_name(_held_node), pieces[2], pieces[1]] if _can_install_held_device() else "Perangkat ini tidak bisa dipasang langsung di rail rack 42U.")
 		return
 	_placement_ghost.visible = true
-	var model_forward: Vector3 = _player.get_facing_direction()
-	var ray_origin: Vector3 = _player.global_position + Vector3.UP * 1.2
-	var ray_direction: Vector3 = (model_forward + Vector3.DOWN * 0.45).normalized()
-	var ray_end: Vector3 = ray_origin + ray_direction * 8.0
+	var preview_offset := Vector2(_placement_offset.x, _placement_offset.z)
+	if preview_offset.length() < PLACEMENT_MIN_DISTANCE:
+		if preview_offset.length_squared() < 0.001:
+			var forward := _player.get_facing_direction()
+			preview_offset = Vector2(forward.x, forward.z).normalized() * PLACEMENT_MIN_DISTANCE
+		else:
+			preview_offset = preview_offset.normalized() * PLACEMENT_MIN_DISTANCE
+	var desired_position := _player.global_position + Vector3(preview_offset.x, 0.0, preview_offset.y)
+	var ray_origin := desired_position + Vector3.UP * 4.0
+	var ray_end := ray_origin + Vector3.DOWN * 8.0
 	var exclusions: Array[RID] = [_player.get_rid()]
 	var ray_query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end, 0xFFFFFFFF, exclusions)
 	ray_query.collide_with_areas = false
+	ray_query.collide_with_bodies = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray_query)
 	var valid_surface := false
 	if not hit.is_empty():
@@ -324,7 +344,7 @@ func _update_placement_preview() -> void:
 		else:
 			_placement_ghost.global_position = hit["position"]
 	else:
-		_placement_ghost.global_position = ray_origin + ray_direction * 2.5
+		_placement_ghost.global_position = desired_position + Vector3.UP * 0.05
 
 	_placement_valid = valid_surface
 	_set_ghost_color(Color(0.12, 1.0, 0.28, 0.42) if valid_surface else Color(1.0, 0.12, 0.08, 0.38))
@@ -332,6 +352,26 @@ func _update_placement_preview() -> void:
 		_hud.set_prompt_text("Lokasi valid — taruh %s (G)" % _carry_state.get_item_display_name(_carry_state.get_held_item_id()))
 	else:
 		_hud.set_prompt_text("Lokasi tidak valid — arahkan ghost hijau ke permukaan kosong")
+
+
+func _reset_placement_cursor() -> void:
+	var forward := _player.get_facing_direction()
+	forward.y = 0.0
+	if forward.length_squared() < 0.001:
+		forward = Vector3(0.0, 0.0, -1.0)
+	_placement_offset = forward.normalized() * 1.15
+
+
+func _advance_placement_cursor(delta: float) -> void:
+	if _placement_stick_input.length_squared() <= 0.01:
+		return
+	var local_motion := Vector3(_placement_stick_input.x, 0.0, _placement_stick_input.y)
+	var world_motion := _player.global_basis * local_motion
+	world_motion.y = 0.0
+	var offset := Vector2(_placement_offset.x, _placement_offset.z)
+	offset += Vector2(world_motion.x, world_motion.z) * PLACEMENT_CURSOR_SPEED * delta
+	offset = offset.limit_length(PLACEMENT_CURSOR_RADIUS)
+	_placement_offset = Vector3(offset.x, 0.0, offset.y)
 
 
 func _get_visual_bounds(root: Node3D) -> AABB:

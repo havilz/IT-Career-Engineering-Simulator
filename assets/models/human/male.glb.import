@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://djxan25yswshu"
-path="res://.godot/imported/Xbot-pria.glb-aeb6ad0383fe042fb9aa842aeae30a92.scn"
+uid="uid://beg6jsenccp3x"
+path="res://.godot/imported/male.glb-22b8c1ee8835e451d27777cdd3d88e61.scn"
 
 [deps]
 
-source_file="res://assets/models/human/Xbot-pria.glb"
-dest_files=["res://.godot/imported/Xbot-pria.glb-aeb6ad0383fe042fb9aa842aeae30a92.scn"]
+source_file="res://assets/models/human/male.glb"
+dest_files=["res://.godot/imported/male.glb-22b8c1ee8835e451d27777cdd3d88e61.scn"]
 
 [params]
 

@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal move_input_changed(move_vec: Vector2)
 signal look_delta_emitted(delta: Vector2)
+signal look_input_changed(look_vec: Vector2)
 signal interact_pressed()
 signal drop_pressed()
 signal jump_pressed()
@@ -15,8 +16,10 @@ signal rack_part_selected(part: String)
 signal rack_panel_closed()
 
 @onready var _move_pad: Control = $MovePad
-@onready var _move_knob: ColorRect = $MovePad/MoveKnob
+@onready var _move_knob: Panel = $MovePad/MoveKnob
 @onready var _look_zone: Control = $LookZone
+@onready var _look_pad: Control = $LookPad
+@onready var _look_knob: Panel = $LookPad/LookKnob
 @onready var _prompt_label: Label = $PromptLabel
 @onready var _held_label: Label = $HeldLabel
 @onready var _feedback_label: Label = $FeedbackLabel
@@ -27,8 +30,10 @@ signal rack_panel_closed()
 
 var _move_pointer_id: int = -1
 var _look_pointer_id: int = -1
+var _look_pad_pointer_id: int = -1
 var _feedback_timer: float = 0.0
 var _move_vec: Vector2 = Vector2.ZERO
+var _look_vec: Vector2 = Vector2.ZERO
 var _rack_install_mode: bool = false
 var _rack_panel: PanelContainer
 var _rack_selection_label: Label
@@ -39,13 +44,13 @@ var _rack_unit_spin: SpinBox
 func _ready() -> void:
 	_move_pad.gui_input.connect(_on_move_pad_input)
 	_look_zone.gui_input.connect(_on_look_zone_input)
+	_look_pad.gui_input.connect(_on_look_pad_input)
 	_interact_button.pressed.connect(func() -> void: interact_pressed.emit())
 	_drop_button.pressed.connect(func() -> void: drop_pressed.emit())
 	_camera_button.pressed.connect(func() -> void: camera_toggle_pressed.emit())
 	_jump_button.pressed.connect(func() -> void: jump_pressed.emit())
 	_feedback_label.text = ""
 	_center_knob()
-	_build_rack_panel()
 
 
 func _process(delta: float) -> void:
@@ -194,13 +199,13 @@ func _on_move_pad_input(event: InputEvent) -> void:
 		var st: InputEventScreenTouch = event
 		if st.pressed and _move_pointer_id == -1:
 			_move_pointer_id = st.index
-			_update_move_from_local(st.position)
+			_update_move_from_local(_viewport_to_pad_local(_move_pad, st.position))
 		elif not st.pressed and st.index == _move_pointer_id:
 			_reset_move_stick()
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
 		if sd.index == _move_pointer_id:
-			_update_move_from_local(sd.position)
+			_update_move_from_local(_viewport_to_pad_local(_move_pad, sd.position))
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -212,6 +217,31 @@ func _on_move_pad_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _move_pointer_id == 99:
 		var mm: InputEventMouseMotion = event
 		_update_move_from_local(mm.position)
+
+
+func _on_look_pad_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed and _look_pad_pointer_id == -1:
+			_look_pad_pointer_id = st.index
+			_update_look_from_local(_viewport_to_pad_local(_look_pad, st.position))
+		elif not st.pressed and st.index == _look_pad_pointer_id:
+			_reset_look_stick()
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		if sd.index == _look_pad_pointer_id:
+			_update_look_from_local(_viewport_to_pad_local(_look_pad, sd.position))
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_look_pad_pointer_id = 100
+				_update_look_from_local(mb.position)
+			elif _look_pad_pointer_id == 100:
+				_reset_look_stick()
+	elif event is InputEventMouseMotion and _look_pad_pointer_id == 100:
+		var mm: InputEventMouseMotion = event
+		_update_look_from_local(mm.position)
 
 
 func _on_look_zone_input(event: InputEvent) -> void:
@@ -247,20 +277,53 @@ func _on_look_zone_input(event: InputEvent) -> void:
 
 func _update_move_from_local(local_pos: Vector2) -> void:
 	var center: Vector2 = _move_pad.size * 0.5
-	var max_radius: float = maxf(minf(center.x, center.y) - 18.0, 16.0)
+	var max_radius: float = maxf(minf(center.x, center.y) - _move_knob.size.x * 0.5 - 4.0, 16.0)
 	var offset: Vector2 = (local_pos - center).limit_length(max_radius)
 	_move_vec = offset / max_radius
 	_move_knob.position = center + offset - (_move_knob.size * 0.5)
 	move_input_changed.emit(_move_vec)
 
 
+func _viewport_to_pad_local(pad: Control, viewport_position: Vector2) -> Vector2:
+	return pad.get_global_transform_with_canvas().affine_inverse() * viewport_position
+
+
 func _reset_move_stick() -> void:
 	_move_pointer_id = -1
 	_move_vec = Vector2.ZERO
-	_center_knob()
+	_center_move_knob()
 	move_input_changed.emit(_move_vec)
 
 
+func _update_look_from_local(local_pos: Vector2) -> void:
+	var center: Vector2 = _look_pad.size * 0.5
+	var max_radius: float = maxf(minf(center.x, center.y) - _look_knob.size.x * 0.5 - 4.0, 16.0)
+	var offset: Vector2 = (local_pos - center).limit_length(max_radius)
+	_look_vec = offset / max_radius
+	if _look_vec.length() < 0.12:
+		_look_vec = Vector2.ZERO
+		offset = Vector2.ZERO
+	_look_knob.position = center + offset - (_look_knob.size * 0.5)
+	look_input_changed.emit(_look_vec)
+
+
+func _reset_look_stick() -> void:
+	_look_pad_pointer_id = -1
+	_look_vec = Vector2.ZERO
+	_center_look_knob()
+	look_input_changed.emit(_look_vec)
+
+
 func _center_knob() -> void:
+	_center_move_knob()
+	_center_look_knob()
+
+
+func _center_move_knob() -> void:
 	if _move_pad != null and _move_knob != null:
 		_move_knob.position = (_move_pad.size - _move_knob.size) * 0.5
+
+
+func _center_look_knob() -> void:
+	if _look_pad != null and _look_knob != null:
+		_look_knob.position = (_look_pad.size - _look_knob.size) * 0.5

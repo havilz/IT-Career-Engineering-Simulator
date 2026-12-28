@@ -30,6 +30,7 @@ signal drop_requested()
 var _camera_mode: CameraMode = CameraMode.FPS
 var _pitch: float = -0.1
 var _virtual_move: Vector2 = Vector2.ZERO
+var _virtual_look: Vector2 = Vector2.ZERO
 var _touch_jump_queued: bool = false
 var _focused_target: Node = null
 var _focused_collider: Node = null
@@ -74,6 +75,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _virtual_look.length_squared() > 0.01:
+		var look_delta := Vector2(_virtual_look.x, -_virtual_look.y) * (2.4 * delta)
+		add_look_delta(look_delta, 1.0)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
@@ -97,6 +101,14 @@ func _physics_process(delta: float) -> void:
 
 func set_move_input(move_vec: Vector2) -> void:
 	_virtual_move = move_vec.limit_length(1.0)
+
+
+func set_look_input(look_vec: Vector2) -> void:
+	_virtual_look = look_vec.limit_length(1.0)
+
+
+func get_look_input() -> Vector2:
+	return _virtual_look
 
 
 func add_look_delta(relative: Vector2, sensitivity: float = -1.0) -> void:

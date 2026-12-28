@@ -14,9 +14,9 @@ Open this folder as a Godot project and run `scenes/world/world.tscn` (also conf
 - `E`: interact with the focused object
 - `G`: pick up or place an object
 - `C`: sit on the floor; `E` while not aiming at an interactable sits on a chair
-- Mobile: use the on-screen movement, interaction, drop, and jump controls
+- Mobile: the left analog moves the character; the right analog controls facing and moves the placement preview while carrying an object. Contextual interaction buttons are still being rebuilt.
 
-The player uses a fixed isometric camera. The XBot player scene and animation controller are in `scenes/characters/player.tscn` and `assets/models/human/`.
+The player uses a fixed isometric camera and the `assets/models/human/male.glb` character model. The scene is `scenes/characters/player.tscn`; its existing `character_controller.gd` remains the active controller and drives the model's `idle`, `walk`, `run`, `sit_floor`, and `sit_chair` animations. See `assets/models/human/README.md` for the model, animation, and attribution details.
 
 ## Project layout
 
