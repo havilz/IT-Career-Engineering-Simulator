@@ -14,7 +14,7 @@ Open this folder as a Godot project and run `scenes/world/world.tscn` (also conf
 - `E`: interact with the focused object
 - `G`: pick up or place an object
 - `C`: sit on the floor; `E` while not aiming at an interactable sits on a chair
-- Mobile: the left analog moves the character; the right analog controls facing and moves the placement preview while carrying an object. Contextual interaction buttons are still being rebuilt.
+- Mobile: the left analog moves the character; the right analog controls facing and moves the placement preview while carrying an object. Contextual buttons provide pickup, rack interaction, placement, and cancel actions. The **Di Sekitar** menu lists nearby unobstructed objects and offers actions for the selected object.
 
 The player uses a fixed isometric camera and the `assets/models/human/male.glb` character model. The scene is `scenes/characters/player.tscn`; its existing `character_controller.gd` remains the active controller and drives the model's `idle`, `walk`, `run`, `sit_floor`, and `sit_chair` animations. See `assets/models/human/README.md` for the model, animation, and attribution details.
 

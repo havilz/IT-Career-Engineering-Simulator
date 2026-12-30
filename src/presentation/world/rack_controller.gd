@@ -2,28 +2,33 @@ class_name ServerRackController
 extends Node3D
 ## Pasang di node root instance GLB rak (Godot 4).
 
-enum Door { CLOSED, OPEN, LOCKED, CLOSED_AFTER_OPEN }
+enum Door { LOCKED, CLOSED, OPEN }
+enum RackType { CABINET, OPEN_RACK }
 
 const UNITS := 42
 const U_METERS := 0.04445
 const UNLOCKED_HANDLE := 35.0
 
 @export var display_name: String = "Rak Server 42U"
+@export var rack_type: RackType = RackType.CABINET
 
 signal door_changed(side: String, state: Door)
 
 var doors := {"front": Door.LOCKED, "rear": Door.LOCKED}
-var panels := {"left": true, "right": true}
 var _installed := {}  # Node3D -> {u, size, side}
 var _selected_interaction_highlight: MeshInstance3D
+var _follow_interaction_areas: Array[Dictionary] = []
 
 
 func _ready() -> void:
 	add_to_group("interactable")
-	_create_handle_interaction_area("front_door", "Handle_Front")
-	_create_handle_interaction_area("rear_door", "Handle_Rear")
-	_create_interaction_area("panel_left", Vector3(-0.31, 1.0, 0.0), Vector3(0.08, 1.9, 0.92))
-	_create_interaction_area("panel_right", Vector3(0.31, 1.0, 0.0), Vector3(0.08, 1.9, 0.92))
+	_apply_rack_type()
+	if rack_type == RackType.CABINET:
+		_create_handle_interaction_area("front_handle", "Handle_Front")
+		_create_handle_interaction_area("rear_handle", "Handle_Rear")
+		_create_door_interaction_area("front_door", "Door_Front", Vector3(299.0, 1010.5, 0.0), Vector3(0.6, 1.9, 0.08))
+		_create_door_interaction_area("rear_door", "Door_Rear_A", Vector3(149.0, 1010.5, 0.0), Vector3(0.3, 1.9, 0.08))
+		_create_door_interaction_area("rear_door", "Door_Rear_B", Vector3(-149.0, 1010.5, 0.0), Vector3(0.3, 1.9, 0.08))
 	for side: String in ["front", "rear"]:
 		for u: int in range(1, UNITS + 1):
 			var slot_name := ("Slot_Rear_U%d" if side == "rear" else "Slot_U%d") % u
@@ -32,6 +37,22 @@ func _ready() -> void:
 				continue
 			var local_transform := global_transform.affine_inverse() * slot.global_transform
 			_create_interaction_area("slot_%s_%d" % [side, u], local_transform.origin, Vector3(0.58, 0.034, 0.12), local_transform.basis)
+
+
+func _apply_rack_type() -> void:
+	var open_rack := rack_type == RackType.OPEN_RACK
+	for node_name in ["Panel_Left", "Panel_Right", "Door_Front", "Door_Rear_A", "Door_Rear_B", "Handle_Front", "Handle_Rear"]:
+		var part := _part(node_name)
+		if part != null:
+			part.visible = not open_rack
+	var cabinet_collision := get_node_or_null("RackBody/CabinetEnvelopeCollision") as CollisionShape3D
+	if cabinet_collision != null:
+		cabinet_collision.disabled = open_rack
+	var rack_body := get_node_or_null("RackBody")
+	if rack_body != null:
+		for child in rack_body.get_children():
+			if child is CollisionShape3D and str(child.name).begins_with("OpenFrameCollision"):
+				(child as CollisionShape3D).disabled = not open_rack
 
 
 func _create_interaction_area(part: String, local_position: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY) -> void:
@@ -58,22 +79,45 @@ func _create_handle_interaction_area(part: String, handle_name: String) -> void:
 	if handle == null:
 		push_warning("Gagang rack tidak ditemukan: " + handle_name)
 		return
+	_create_follow_interaction_area(part, handle, Vector3(0.0, -55.0, 0.0), Vector3(0.28, 0.46, 0.26), true)
+
+
+func _create_door_interaction_area(part: String, door_name: String, local_position: Vector3, size: Vector3) -> void:
+	var door := _part(door_name)
+	if door == null:
+		push_warning("Daun pintu rack tidak ditemukan: " + door_name)
+		return
+	_create_follow_interaction_area(part, door, local_position, size)
+
+
+func _create_follow_interaction_area(part: String, follow_node: Node3D, offset_mm: Vector3, size: Vector3, aim_assist := false) -> void:
 	var area := Area3D.new()
 	area.name = "RackInteract_%s" % part
 	area.collision_layer = 1
 	area.collision_mask = 0
 	area.monitoring = false
 	area.monitorable = true
-	area.position = Vector3(0.0, -0.055, 0.0)
-	area.add_to_group("interaction_aim_assist")
 	area.set_meta("interactable_owner", self)
 	area.set_meta("rack_part", part)
+	if aim_assist:
+		area.add_to_group("interaction_aim_assist")
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.28, 0.46, 0.26)
+	shape.size = size
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	area.add_child(collision)
-	handle.add_child(area)
+	add_child(area)
+	_follow_interaction_areas.append({"area": area, "node": follow_node, "offset_mm": offset_mm})
+	_sync_follow_interaction_area(_follow_interaction_areas.back())
+
+
+func _sync_follow_interaction_area(entry: Dictionary) -> void:
+	var area := entry.get("area") as Area3D
+	var follow_node := entry.get("node") as Node3D
+	if not is_instance_valid(area) or not is_instance_valid(follow_node):
+		return
+	var offset_mm: Vector3 = entry.get("offset_mm", Vector3.ZERO)
+	area.global_transform = Transform3D(follow_node.global_basis.orthonormalized(), follow_node.to_global(offset_mm))
 
 
 func _part(node_name: String) -> Node3D:
@@ -119,36 +163,46 @@ func get_installed_device(u: int, side: String) -> Node3D:
 	return null
 
 
-## State pintu mengikuti urutan: terkunci -> terbuka kunci -> terbuka -> tertutup -> terkunci.
+## Pintu hanya berpindah satu langkah pada LOCKED <-> CLOSED <-> OPEN.
 func set_door(side: String, state: Door) -> bool:
 	if not doors.has(side):
 		push_error("Pintu tidak ada: " + side)
 		return false
 	var now: Door = doors[side]
 	var valid_next := (now == Door.LOCKED and state == Door.CLOSED) \
+		or (now == Door.CLOSED and state == Door.LOCKED) \
 		or (now == Door.CLOSED and state == Door.OPEN) \
-		or (now == Door.OPEN and state == Door.CLOSED_AFTER_OPEN) \
-		or (now == Door.CLOSED_AFTER_OPEN and state == Door.LOCKED)
+		or (now == Door.OPEN and state == Door.CLOSED)
 	if not valid_next:
 		return false
+	_set_door_leaves_visible(side, true)
 	doors[side] = state
 	door_changed.emit(side, state)
 	return true
 
 
-func set_panel(side: String, attached: bool) -> void:
-	if side != "left" and side != "right":
-		push_error("Panel tidak ada: " + side)
-		return
-	var panel := _part("Panel_Left" if side == "left" else "Panel_Right")
-	if panel:
-		panel.visible = attached
-		panels[side] = attached
-		var area := get_node_or_null("RackInteract_panel_%s" % side) as Area3D
-		if area != null:
-			for child in area.get_children():
-				if child is CollisionShape3D:
-					(child as CollisionShape3D).set_deferred("disabled", not attached)
+func is_door_animation_complete(side: String) -> bool:
+	if rack_type == RackType.OPEN_RACK:
+		return true
+	if not doors.has(side):
+		return false
+	var targets := {"Door_Front": -110.0 if doors[side] == Door.OPEN else 0.0} if side == "front" else {
+		"Door_Rear_A": 100.0 if doors[side] == Door.OPEN else 0.0,
+		"Door_Rear_B": -100.0 if doors[side] == Door.OPEN else 0.0
+	}
+	for node_name: String in targets:
+		var leaf := _part(node_name)
+		if leaf == null or absf(wrapf(leaf.rotation.y - deg_to_rad(float(targets[node_name])), -PI, PI)) > deg_to_rad(1.0):
+			return false
+	return true
+
+
+func _set_door_leaves_visible(side: String, visible: bool) -> void:
+	var node_names := ["Door_Front"] if side == "front" else ["Door_Rear_A", "Door_Rear_B"]
+	for node_name: String in node_names:
+		var leaf := _part(node_name)
+		if leaf != null:
+			leaf.visible = visible
 
 
 func is_free(u: int, size := 1, side := "front") -> bool:
@@ -197,6 +251,8 @@ func _turn(node_name: String, degrees: float, axis: int, weight: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if rack_type == RackType.OPEN_RACK:
+		return
 	var w := minf(1.0, delta * 6.0)
 	_turn("Door_Front", -110.0 if doors["front"] == Door.OPEN else 0.0, 1, w)
 	var rear := 100.0 if doors["rear"] == Door.OPEN else 0.0
@@ -204,3 +260,8 @@ func _process(delta: float) -> void:
 	_turn("Door_Rear_B", -rear, 1, w)
 	_turn("Handle_Front", 0.0 if doors["front"] == Door.LOCKED else UNLOCKED_HANDLE, 2, w)
 	_turn("Handle_Rear", 0.0 if doors["rear"] == Door.LOCKED else UNLOCKED_HANDLE, 2, w)
+	for side: String in ["front", "rear"]:
+		if doors[side] == Door.OPEN and is_door_animation_complete(side):
+			_set_door_leaves_visible(side, false)
+	for entry in _follow_interaction_areas:
+		_sync_follow_interaction_area(entry)

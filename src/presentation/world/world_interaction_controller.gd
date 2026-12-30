@@ -4,6 +4,8 @@ const RackController = preload("res://src/presentation/world/rack_controller.gd"
 const PLACEMENT_CURSOR_SPEED := 2.0
 const PLACEMENT_CURSOR_RADIUS := 3.0
 const PLACEMENT_MIN_DISTANCE := 0.75
+const RACK_ZOOM_VISIBLE_UNITS := 12
+const RACK_ZOOM_INITIAL_BOTTOM_U := 16
 
 @onready var _player: PlayerController = $Player
 @onready var _hud: TouchControlsHud = $TouchControlsHud
@@ -16,6 +18,10 @@ var _carry_state := CarryState.new()
 var _registered_carryables: Dictionary = {}
 var _held_node: Node3D = null
 var _held_original_parent: Node = null
+var _held_cancel_parent: Node = null
+var _held_cancel_transform: Transform3D = Transform3D.IDENTITY
+var _held_origin_rack_u: int = 0
+var _held_origin_rack_side: String = ""
 var _placement_ghost: Node3D = null
 var _placement_valid: bool = false
 var _placement_stick_input: Vector2 = Vector2.ZERO
@@ -26,6 +32,23 @@ var _rack_install_side: String = "front"
 var _rack_install_u: int = 42
 var _selected_rack_part: String = ""
 var _rack_panel_dismissed: bool = false
+var _nearby_refresh_timer: float = 0.0
+var _nearby_objects: Array[Node3D] = []
+var _nearby_selected: Node3D
+var _nearby_highlight_overlays: Dictionary = {}
+var _nearby_selection_material: StandardMaterial3D
+var _rack_zoom_active: bool = false
+var _rack_zoom_side: String = "front"
+var _rack_zoom_view: String = "overview"
+var _rack_zoom_bottom_u: int = RACK_ZOOM_INITIAL_BOTTOM_U
+var _rack_zoom_closing: bool = false
+var _rack_zoom_camera: Camera3D
+var _rack_zoom_previous_camera: Camera3D
+var _rack_zoom_player_physics_was_enabled: bool = true
+var _rack_zoom_player_input_was_enabled: bool = true
+var _rack_zoom_reticle: CanvasLayer
+var _rack_zoom_reticle_was_visible: bool = true
+var _rack_zoom_mouse_mode: int = Input.MOUSE_MODE_VISIBLE
 
 
 func _ready() -> void:
@@ -34,21 +57,42 @@ func _ready() -> void:
 	_hud.look_input_changed.connect(_on_look_input_changed)
 	_hud.interact_pressed.connect(_player.request_interact)
 	_hud.drop_pressed.connect(_player.request_drop)
+	_hud.cancel_pressed.connect(_on_cancel_pressed)
 	_hud.jump_pressed.connect(_player.request_jump)
 	_hud.camera_toggle_pressed.connect(_player.toggle_camera_mode)
 	_hud.rack_unit_scroll.connect(_on_rack_unit_scroll)
 	_hud.rack_part_selected.connect(_on_rack_part_selected)
 	_hud.rack_panel_closed.connect(_on_rack_panel_closed)
+	_hud.nearby_panel_toggled.connect(_on_nearby_panel_toggled)
+	_hud.nearby_object_selected.connect(_on_nearby_object_selected)
+	_hud.nearby_action_selected.connect(_on_nearby_action_selected)
+	_hud.rack_zoom_exit_requested.connect(_exit_rack_zoom)
+	_hud.rack_zoom_rotate_requested.connect(_rotate_rack_zoom_side)
+	_hud.rack_zoom_close_door_requested.connect(_close_rack_zoom_door)
+	_hud.rack_zoom_tapped.connect(_on_rack_zoom_tapped)
+	_hud.rack_zoom_focus_changed.connect(_on_rack_zoom_focus_changed)
 	_player.focused_target_changed.connect(_on_focused_target_changed)
 	_player.interact_requested.connect(_on_interact_requested)
 	_player.drop_requested.connect(_on_pickup_drop_requested)
 	_player.camera_mode_changed.connect(_on_camera_mode_changed)
+	_nearby_selection_material = StandardMaterial3D.new()
+	_nearby_selection_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_nearby_selection_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_nearby_selection_material.no_depth_test = true
+	_nearby_selection_material.albedo_color = Color(0.1, 1.0, 0.28, 0.26)
+	_nearby_selection_material.emission_enabled = true
+	_nearby_selection_material.emission = Color(0.08, 1.0, 0.18)
 	_refresh_held_text()
 	_on_camera_mode_changed(_player.get_camera_mode())
 	_on_focused_target_changed(_player.get_focused_target())
+	_update_context_actions()
 
 
 func _process(delta: float) -> void:
+	if _rack_zoom_active:
+		_update_rack_zoom_camera()
+		_update_rack_zoom_transition()
+		return
 	if _rack_install_mode:
 		_update_rack_install_preview()
 	elif _held_node != null and is_instance_valid(_held_node):
@@ -56,6 +100,12 @@ func _process(delta: float) -> void:
 		_update_placement_preview()
 	elif _player.get_focused_target() == _rack:
 		_on_focused_target_changed(_rack)
+	if _hud.is_nearby_panel_open():
+		_nearby_refresh_timer -= delta
+		if _nearby_refresh_timer <= 0.0:
+			_refresh_nearby_objects()
+			_nearby_refresh_timer = 0.25
+	_update_context_actions()
 
 
 func _on_look_delta(delta: Vector2) -> void:
@@ -72,26 +122,7 @@ func _on_interact_requested(target: Node) -> void:
 		_confirm_rack_install()
 		return
 	if target == _rack:
-		var selected_part := _get_rack_part()
-		if _carry_state.is_holding_item() and _can_install_held_device():
-			if selected_part.begins_with("slot_"):
-				_install_held_device(selected_part)
-			else:
-				_request_rack_install_mode()
-			return
-		var part := selected_part
-		if part == "front_door" or part == "rear_door":
-			_toggle_rack_door("front" if part == "front_door" else "rear")
-		elif part == "panel_left" or part == "panel_right":
-			var side := "left" if part == "panel_left" else "right"
-			var panels: Dictionary = _rack.get("panels")
-			var attached := not bool(panels.get(side, true))
-			_rack.set_panel(side, attached)
-			_hud.show_feedback("Panel %s %s." % [side, "dipasang" if attached else "dilepas"])
-		elif part.begins_with("slot_"):
-			_install_held_device(part)
-		else:
-			_hud.show_feedback("Arahkan ke pintu, panel samping, atau slot U rak.", true)
+		_enter_rack_zoom()
 	elif target == _switch:
 		if _switch.get_power() == NetworkSwitchController.Power.OFF:
 			_switch.set_power(NetworkSwitchController.Power.BOOTING)
@@ -117,12 +148,212 @@ func _on_interact_requested(target: Node) -> void:
 		_hud.show_feedback("Arahkan ke switch terlebih dahulu.", true)
 
 
+func _enter_rack_zoom() -> void:
+	if _rack_zoom_active:
+		return
+	_rack_zoom_active = true
+	_rack_zoom_closing = false
+	var to_player: Vector3 = _player.global_position - (_rack as Node3D).global_position
+	_rack_zoom_side = "front" if to_player.dot(_rack.global_basis.z) >= 0.0 else "rear"
+	_rack_zoom_bottom_u = RACK_ZOOM_INITIAL_BOTTOM_U
+	var rack_type := int(_rack.get("rack_type"))
+	var door_states: Dictionary = _rack.get("doors")
+	_rack_zoom_view = "detail" if rack_type == RackController.RackType.OPEN_RACK else "overview"
+	if rack_type == RackController.RackType.CABINET and int(door_states[_rack_zoom_side]) == RackController.Door.OPEN and bool(_rack.call("is_door_animation_complete", _rack_zoom_side)):
+		_rack_zoom_view = "detail"
+
+	_rack_zoom_previous_camera = get_viewport().get_camera_3d()
+	if _rack_zoom_previous_camera == null:
+		_rack_zoom_previous_camera = _player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	_rack_zoom_player_physics_was_enabled = _player.is_physics_processing()
+	_rack_zoom_player_input_was_enabled = _player.is_processing_unhandled_input()
+	_rack_zoom_mouse_mode = Input.mouse_mode
+	_player.velocity = Vector3.ZERO
+	_player.set_move_input(Vector2.ZERO)
+	_player.set_look_input(Vector2.ZERO)
+	var idle_animation := _player.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if idle_animation != null and idle_animation.has_animation("idle"):
+		idle_animation.play("idle", 0.2)
+	_player.set_physics_process(false)
+	_player.set_process_unhandled_input(false)
+
+	_rack_zoom_reticle = get_node_or_null("TargetReticle") as CanvasLayer
+	if _rack_zoom_reticle != null:
+		_rack_zoom_reticle_was_visible = _rack_zoom_reticle.visible
+		_rack_zoom_reticle.visible = false
+	_clear_nearby_selection()
+	_hud.hide_rack_panel()
+	_rack.call("set_selected_interaction_part", "")
+	_hud.set_rack_zoom_active(true)
+	_create_rack_zoom_camera()
+	_update_rack_zoom_camera()
+	_update_rack_zoom_hud()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _create_rack_zoom_camera() -> void:
+	if _rack_zoom_camera != null and is_instance_valid(_rack_zoom_camera):
+		_rack_zoom_camera.queue_free()
+	_rack_zoom_camera = Camera3D.new()
+	_rack_zoom_camera.name = "RackZoomCamera"
+	_rack_zoom_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_rack_zoom_camera.current = false
+	add_child(_rack_zoom_camera)
+	_rack_zoom_camera.make_current()
+
+
+func _update_rack_zoom_camera() -> void:
+	if not is_instance_valid(_rack_zoom_camera):
+		return
+	var u1_name := "Slot_Rear_U1" if _rack_zoom_side == "rear" else "Slot_U1"
+	var u42_name := "Slot_Rear_U42" if _rack_zoom_side == "rear" else "Slot_U42"
+	var u1 := _rack.call("_part", u1_name) as Node3D
+	var u42 := _rack.call("_part", u42_name) as Node3D
+	if u1 == null or u42 == null:
+		return
+	var target := Vector3.ZERO
+	var view_size := 2.25
+	if _rack_zoom_view == "detail":
+		var center_u := float(_rack_zoom_bottom_u) + (float(RACK_ZOOM_VISIBLE_UNITS) - 1.0) * 0.5
+		target = u1.global_position + _rack.global_basis.y * ((center_u - 1.0) * RackController.U_METERS)
+		view_size = 0.66
+	else:
+		target = (u1.global_position + u42.global_position) * 0.5
+		view_size = 2.2
+	var viewport_size := get_viewport().get_visible_rect().size
+	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
+	var minimum_width := 0.72 if _rack_zoom_view == "detail" else 0.74
+	_rack_zoom_camera.size = maxf(view_size, minimum_width / maxf(aspect, 0.1))
+	var side_direction: Vector3 = (_rack as Node3D).global_basis.z.normalized() * (1.0 if _rack_zoom_side == "front" else -1.0)
+	var camera_distance := 2.1 if _rack_zoom_view == "detail" else 2.5
+	_rack_zoom_camera.global_position = target + side_direction * camera_distance
+	_rack_zoom_camera.look_at(target, Vector3.UP)
+
+
+func _update_rack_zoom_transition() -> void:
+	var rack_type := int(_rack.get("rack_type"))
+	if rack_type == RackController.RackType.OPEN_RACK:
+		_rack_zoom_view = "detail"
+		_rack_zoom_closing = false
+		_update_rack_zoom_hud()
+		return
+	var door_states: Dictionary = _rack.get("doors")
+	var state := int(door_states[_rack_zoom_side])
+	var animation_done := bool(_rack.call("is_door_animation_complete", _rack_zoom_side))
+	if _rack_zoom_closing:
+		if animation_done:
+			_rack_zoom_view = "overview"
+			_rack_zoom_closing = false
+	elif state == RackController.Door.OPEN and animation_done:
+		_rack_zoom_view = "detail"
+	else:
+		_rack_zoom_view = "overview"
+	_update_rack_zoom_hud()
+
+
+func _update_rack_zoom_hud() -> void:
+	_hud.set_rack_zoom_state(int(_rack.get("rack_type")), _rack_zoom_side, _rack_zoom_view, _rack_zoom_bottom_u, _rack_zoom_closing)
+
+
+func _rotate_rack_zoom_side() -> void:
+	if not _rack_zoom_active:
+		return
+	_rack_zoom_side = "rear" if _rack_zoom_side == "front" else "front"
+	_rack_zoom_closing = false
+	_update_rack_zoom_transition()
+	_update_rack_zoom_camera()
+
+
+func _close_rack_zoom_door() -> void:
+	if not _rack_zoom_active or int(_rack.get("rack_type")) != RackController.RackType.CABINET:
+		return
+	var door_states: Dictionary = _rack.get("doors")
+	if int(door_states[_rack_zoom_side]) != RackController.Door.OPEN:
+		return
+	_rack_zoom_closing = bool(_rack.call("set_door", _rack_zoom_side, RackController.Door.CLOSED))
+	_update_rack_zoom_hud()
+
+
+func _on_rack_zoom_focus_changed(focus_u: float) -> void:
+	if not _rack_zoom_active or _rack_zoom_view != "detail":
+		return
+	_rack_zoom_bottom_u = clampi(roundi(focus_u - 5.5), 1, RackController.UNITS - RACK_ZOOM_VISIBLE_UNITS + 1)
+	_update_rack_zoom_camera()
+	_update_rack_zoom_hud()
+
+
+func _on_rack_zoom_tapped(viewport_position: Vector2) -> void:
+	if not _rack_zoom_active or _rack_zoom_view != "overview" or not is_instance_valid(_rack_zoom_camera):
+		return
+	var ray_origin := _rack_zoom_camera.project_ray_origin(viewport_position)
+	var ray_end := ray_origin + _rack_zoom_camera.project_ray_normal(viewport_position) * 5.0
+	var exclusions: Array[RID] = [_player.get_rid()]
+	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end, 0xFFFFFFFF, exclusions)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider: Object = hit.get("collider")
+	if not collider is Node or not (collider as Node).has_meta("interactable_owner"):
+		return
+	var area := collider as Node
+	if area.get_meta("interactable_owner") != _rack:
+		return
+	var part := str(area.get_meta("rack_part", ""))
+	if part == "front_handle" or part == "rear_handle":
+		_toggle_rack_handle("front" if part == "front_handle" else "rear")
+	elif part == "front_door" or part == "rear_door":
+		_toggle_rack_door("front" if part == "front_door" else "rear")
+	_update_rack_zoom_transition()
+
+
+func _exit_rack_zoom() -> void:
+	if not _rack_zoom_active:
+		return
+	_rack_zoom_active = false
+	if _rack_zoom_camera != null and is_instance_valid(_rack_zoom_camera):
+		_rack_zoom_camera.queue_free()
+	_rack_zoom_camera = null
+	if _rack_zoom_previous_camera != null and is_instance_valid(_rack_zoom_previous_camera):
+		_rack_zoom_previous_camera.make_current()
+	_rack_zoom_previous_camera = null
+	if _rack_zoom_reticle != null and is_instance_valid(_rack_zoom_reticle):
+		_rack_zoom_reticle.visible = _rack_zoom_reticle_was_visible
+	_rack_zoom_reticle = null
+	_hud.set_rack_zoom_active(false)
+	_player.set_physics_process(_rack_zoom_player_physics_was_enabled)
+	_player.set_process_unhandled_input(_rack_zoom_player_input_was_enabled)
+	_player.set_move_input(Vector2.ZERO)
+	_player.set_look_input(Vector2.ZERO)
+	Input.mouse_mode = _rack_zoom_mouse_mode
+	_player.call("_update_focus_target")
+	_on_focused_target_changed(_player.get_focused_target())
+	_update_context_actions()
+
+
 func _on_pickup_drop_requested() -> void:
 	if _rack_install_mode:
 		_cancel_rack_install_mode()
 		return
 	var held_id := _carry_state.get_held_item_id()
 	if held_id != "":
+		if _held_node is RJ45Cable:
+			var cable := _held_node as RJ45Cable
+			var cable_drop_result: InteractionResult = _carry_state.try_drop()
+			if cable_drop_result.ok:
+				cable.release(0)
+				_reparent_held_node(_player.get_drop_world_position())
+				cable.call("_reset_points")
+				_set_target_collidable(_held_node, true)
+				_held_node = null
+				_held_original_parent = null
+				_clear_held_origin()
+				_remove_placement_ghost()
+			_hud.show_feedback(cable_drop_result.message, not cable_drop_result.ok)
+			_refresh_held_text()
+			_on_focused_target_changed(_player.get_focused_target())
+			return
 		if not _placement_valid or _placement_ghost == null:
 			_hud.show_feedback("Arahkan ghost hijau ke permukaan yang kosong untuk menaruh objek.", true)
 			return
@@ -133,6 +364,7 @@ func _on_pickup_drop_requested() -> void:
 			_set_target_collidable(_held_node, true)
 			_held_node = null
 			_held_original_parent = null
+			_clear_held_origin()
 			_remove_placement_ghost()
 		_hud.show_feedback(result.message, not result.ok)
 		_refresh_held_text()
@@ -140,8 +372,10 @@ func _on_pickup_drop_requested() -> void:
 		return
 
 	var target := _player.get_focused_target()
+	var rack_origin_part := ""
 	if target == _rack:
 		var part := _get_rack_part()
+		rack_origin_part = part
 		if part.begins_with("slot_"):
 			var pieces := part.split("_")
 			if pieces.size() >= 3:
@@ -153,6 +387,10 @@ func _on_pickup_drop_requested() -> void:
 		else:
 			_hud.show_feedback("Pilih slot U perangkat dari panel rack untuk mengambilnya.", true)
 			return
+	_pick_up_target(target, rack_origin_part)
+
+
+func _pick_up_target(target: Node, rack_origin_part: String = "") -> void:
 	if not _is_carryable(target):
 		_hud.show_feedback("Arahkan ke benda yang bisa diambil terlebih dahulu.", true)
 		return
@@ -163,30 +401,285 @@ func _on_pickup_drop_requested() -> void:
 	if pickup_result.ok:
 		_held_node = target_3d
 		_held_original_parent = target_3d.get_parent()
+		_held_cancel_parent = target_3d.get_parent()
+		_held_cancel_transform = target_3d.global_transform
+		_held_origin_rack_u = 0
+		_held_origin_rack_side = ""
 		if _held_original_parent == _rack:
+			var pieces := rack_origin_part.split("_")
+			if pieces.size() >= 3 and pieces[0] == "slot":
+				_held_origin_rack_side = pieces[1]
+				_held_origin_rack_u = int(pieces[2])
 			if not bool(_rack.call("remove", target_3d)):
 				_hud.show_feedback("Perangkat gagal dilepas dari rack.", true)
 				return
 			_held_original_parent = self
 		_reparent_node_to_hold_anchor(target_3d)
 		_set_target_collidable(target_3d, false)
-		_create_placement_ghost(target_3d)
-		_reset_placement_cursor()
+		if target_3d is RJ45Cable:
+			(target_3d as RJ45Cable).hold(0, _player.get_hold_anchor())
+		else:
+			_create_placement_ghost(target_3d)
+			_reset_placement_cursor()
 	_hud.show_feedback(pickup_result.message, not pickup_result.ok)
 	_refresh_held_text()
-	_on_focused_target_changed(target)
+	_on_focused_target_changed(_player.get_focused_target())
+	if _hud.is_nearby_panel_open():
+		_refresh_nearby_objects()
+
+
+func _on_cancel_pressed() -> void:
+	if _rack_install_mode:
+		_cancel_rack_install_mode()
+	elif _held_node != null and is_instance_valid(_held_node):
+		_cancel_held_object()
+
+
+func _cancel_held_object() -> void:
+	if _held_node == null or not is_instance_valid(_held_node):
+		return
+	var item_name := _get_display_name(_held_node)
+	var result: InteractionResult = _carry_state.try_drop()
+	if not result.ok:
+		_hud.show_feedback(result.message, true)
+		return
+	if _held_node is RJ45Cable:
+		(_held_node as RJ45Cable).release(0)
+
+	var restored_to_rack := false
+	if _held_cancel_parent == _rack and _held_origin_rack_u > 0 and not _held_origin_rack_side.is_empty():
+		var script_path: String = _held_node.get_script().resource_path
+		var ear_offset := 117.0 if script_path.ends_with("switch_controller_24.gd") else 51.0
+		restored_to_rack = bool(_rack.call("install", _held_node, _held_origin_rack_u, ear_offset, _held_origin_rack_side, 1))
+	if not restored_to_rack:
+		_restore_held_node_to_origin()
+		if _held_node is RJ45Cable:
+			(_held_node as RJ45Cable).call("_reset_points")
+	_set_target_collidable(_held_node, true)
+	_held_node = null
+	_held_original_parent = null
+	_clear_held_origin()
+	_remove_placement_ghost()
+	_refresh_held_text()
+	_hud.show_feedback("Batal. %s kembali ke posisi awal." % item_name)
+	_on_focused_target_changed(_player.get_focused_target())
+
+
+func _restore_held_node_to_origin() -> void:
+	if _held_node == null:
+		return
+	var destination_parent := _held_cancel_parent if is_instance_valid(_held_cancel_parent) else self
+	var old_parent := _held_node.get_parent()
+	if old_parent != destination_parent:
+		if old_parent != null:
+			old_parent.remove_child(_held_node)
+		destination_parent.add_child(_held_node)
+	_held_node.global_transform = _held_cancel_transform
+
+
+func _clear_held_origin() -> void:
+	_held_cancel_parent = null
+	_held_cancel_transform = Transform3D.IDENTITY
+	_held_origin_rack_u = 0
+	_held_origin_rack_side = ""
+
+
+func _update_context_actions() -> void:
+	if _rack_zoom_active:
+		_hud.set_context_actions()
+		return
+	var interact_text := ""
+	var item_text := ""
+	var show_cancel := false
+	var target := _player.get_focused_target()
+	if _rack_install_mode:
+		interact_text = "Pasang"
+		show_cancel = true
+	elif _carry_state.is_holding_item():
+		item_text = "Taruh"
+		show_cancel = true
+		if target == _rack:
+			interact_text = "Interaksi"
+	elif target == _rack:
+		interact_text = "Interaksi"
+	_hud.set_context_actions(interact_text, item_text, show_cancel)
+
+
+func _on_nearby_panel_toggled(is_open: bool) -> void:
+	if is_open:
+		_nearby_refresh_timer = 0.0
+		_refresh_nearby_objects()
+		return
+	_clear_nearby_selection()
+	_nearby_objects.clear()
+	_hud.set_nearby_objects(_nearby_objects)
+	_hud.set_nearby_actions([])
+
+
+func _refresh_nearby_objects() -> void:
+	var candidates: Array[Node3D] = []
+	for candidate in get_tree().get_nodes_in_group("interactable"):
+		if not candidate is Node3D:
+			continue
+		var target := candidate as Node3D
+		if not is_instance_valid(target) or target == _rack or target == _held_node or target == _placement_ghost:
+			continue
+		if _rack.is_ancestor_of(target) or _player.is_ancestor_of(target):
+			continue
+		var point := _nearby_target_point(target)
+		if _player.global_position.distance_to(point) > _player.interact_distance:
+			continue
+		if not _has_nearby_line_of_sight(target, point):
+			continue
+		candidates.append(target)
+	candidates.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return _player.global_position.distance_squared_to(a.global_position) < _player.global_position.distance_squared_to(b.global_position)
+	)
+	_nearby_objects = candidates
+	if _nearby_selected != null and (not is_instance_valid(_nearby_selected) or not _nearby_objects.has(_nearby_selected)):
+		_clear_nearby_selection()
+	_hud.set_nearby_objects(_nearby_objects, _nearby_selected)
+
+
+func _nearby_target_point(target: Node3D) -> Vector3:
+	var collision_nodes := target.find_children("*", "CollisionShape3D", true, false)
+	for collision_node in collision_nodes:
+		var collision := collision_node as CollisionShape3D
+		if collision.shape != null and not collision.disabled:
+			return collision.global_position
+	var bounds := _get_visual_bounds(target)
+	return target.to_global(bounds.position + bounds.size * 0.5)
+
+
+func _has_nearby_line_of_sight(target: Node3D, target_point: Vector3) -> bool:
+	var ray_origin := _player.global_position + Vector3.UP * 1.2
+	if ray_origin.distance_to(target_point) <= 0.05:
+		return true
+	var query := PhysicsRayQueryParameters3D.create(ray_origin, target_point, 0xFFFFFFFF, [_player.get_rid()])
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var collider := hit.get("collider") as Node
+	return _get_interactable_owner(collider) == target
+
+
+func _get_interactable_owner(node: Node) -> Node:
+	var current := node
+	while current != null:
+		if current.has_meta("interactable_owner"):
+			var owner: Variant = current.get_meta("interactable_owner")
+			if owner is Node:
+				return owner
+		if current.is_in_group("interactable"):
+			return current
+		current = current.get_parent()
+	return null
+
+
+func _on_nearby_object_selected(target: Node3D) -> void:
+	if not is_instance_valid(target) or not _nearby_objects.has(target):
+		return
+	_clear_nearby_highlight()
+	_nearby_selected = target
+	for mesh_node in target.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_node as MeshInstance3D
+		_nearby_highlight_overlays[mesh] = mesh.material_overlay
+		mesh.material_overlay = _nearby_selection_material
+	_hud.set_nearby_objects(_nearby_objects, _nearby_selected)
+	_update_nearby_action_menu()
+
+
+func _clear_nearby_highlight() -> void:
+	for mesh_value in _nearby_highlight_overlays.keys():
+		var mesh := mesh_value as MeshInstance3D
+		if is_instance_valid(mesh):
+			mesh.material_overlay = _nearby_highlight_overlays[mesh_value] as Material
+	_nearby_highlight_overlays.clear()
+
+
+func _clear_nearby_selection() -> void:
+	_clear_nearby_highlight()
+	_nearby_selected = null
+	_hud.set_nearby_actions([])
+
+
+func _update_nearby_action_menu(details: String = "") -> void:
+	if _nearby_selected == null or not is_instance_valid(_nearby_selected):
+		_hud.set_nearby_actions([])
+		return
+	var actions: Array[Dictionary] = []
+	if not _carry_state.is_holding_item() and _is_carryable(_nearby_selected):
+		actions.append({"id": "pickup", "label": "Ambil"})
+	if _is_power_interactable(_nearby_selected):
+		actions.append({"id": "use", "label": _power_action_label(_nearby_selected)})
+	actions.append({"id": "inspect", "label": "Periksa"})
+	_hud.set_nearby_actions(actions, details)
+
+
+func _is_power_interactable(target: Node) -> bool:
+	return target == _switch or target == _switch24 or target == _pdu
+
+
+func _power_action_label(target: Node) -> String:
+	if target == _switch:
+		return "Matikan" if _switch.get_power() != NetworkSwitchController.Power.OFF else "Nyalakan"
+	if target == _switch24:
+		return "Matikan" if int(_switch24.get("power")) != 0 else "Nyalakan"
+	if target == _pdu:
+		return "Matikan" if _pdu.power != PduController.Power.OFF else "Nyalakan"
+	return "Pakai"
+
+
+func _on_nearby_action_selected(action: String) -> void:
+	if _nearby_selected == null or not is_instance_valid(_nearby_selected):
+		return
+	match action:
+		"pickup":
+			if _carry_state.is_holding_item():
+				_hud.show_feedback("Tangan hanya bisa membawa satu objek.", true)
+				return
+			_pick_up_target(_nearby_selected)
+		"use":
+			if _is_power_interactable(_nearby_selected):
+				_on_interact_requested(_nearby_selected)
+				_update_nearby_action_menu()
+		"inspect":
+			var details := _inspect_nearby_object(_nearby_selected)
+			_hud.show_feedback(details)
+			_update_nearby_action_menu(details)
+
+
+func _inspect_nearby_object(target: Node3D) -> String:
+	var details := _get_display_name(target)
+	if target == _switch:
+		var states := ["Mati", "Booting", "Aktif", "Gangguan"]
+		details += "\nDaya: %s" % states[_switch.get_power()]
+	elif target == _switch24:
+		var states := ["Mati", "Booting", "Aktif", "Gangguan"]
+		details += "\nDaya: %s" % states[clampi(int(_switch24.get("power")), 0, states.size() - 1)]
+	elif target == _pdu:
+		var states := ["Mati", "Booting", "Aktif"]
+		details += "\nDaya: %s" % states[_pdu.power]
+	elif target is InteractableItem:
+		details += "\nKategori: %s" % (target as InteractableItem).category
+	return details
 
 
 func _on_focused_target_changed(target: Node) -> void:
-	if _rack_install_mode:
+	if _rack_zoom_active or _rack_install_mode:
 		return
 	if target == _rack:
 		if not _rack_panel_dismissed:
-			if _selected_rack_part.is_empty():
-				_selected_rack_part = _get_rack_part_from_collider()
-				if _selected_rack_part.is_empty():
-					_selected_rack_part = "front_door"
-			_rack.call("set_selected_interaction_part", _selected_rack_part)
+			var previous_part := _selected_rack_part
+			var pointed_part := _get_rack_part_from_collider()
+			if not pointed_part.is_empty():
+				_selected_rack_part = pointed_part
+			elif _selected_rack_part.is_empty() and int(_rack.get("rack_type")) == RackController.RackType.CABINET:
+				_selected_rack_part = "front_door"
+			if previous_part != _selected_rack_part:
+				_rack.call("set_selected_interaction_part", _selected_rack_part)
 			_hud.show_rack_panel(_selected_rack_part)
 			_hud.set_rack_selection_text(_describe_rack_part(_selected_rack_part))
 	else:
@@ -206,27 +699,7 @@ func _on_focused_target_changed(target: Node) -> void:
 		else:
 			_hud.set_prompt_text("Arahkan ghost hijau lalu tekan G untuk menaruh %s" % _carry_state.get_item_display_name(_carry_state.get_held_item_id()))
 	elif target == _rack:
-		var part := _get_rack_part()
-		if part == "front_door" or part == "rear_door":
-			var side := "front" if part == "front_door" else "rear"
-			var door_states: Dictionary = _rack.get("doors")
-			var state: int = int(door_states[side])
-			var action := "Buka kunci" if state == RackController.Door.LOCKED else "Buka pintu"
-			if state == RackController.Door.OPEN:
-				action = "Tutup pintu"
-			elif state == RackController.Door.CLOSED_AFTER_OPEN:
-				action = "Kunci pintu"
-			var extra_action := ""
-			_hud.set_prompt_text("%s — %s pintu %s (E)%s" % [_rack.get("display_name"), action, side, extra_action])
-		elif part == "panel_left" or part == "panel_right":
-			var side := "left" if part == "panel_left" else "right"
-			var panels: Dictionary = _rack.get("panels")
-			_hud.set_prompt_text("Panel %s — %s (E)" % [side, "pasang" if not bool(panels.get(side, true)) else "lepas"])
-		elif part.begins_with("slot_"):
-			var pieces := part.split("_")
-			_hud.set_prompt_text("Slot U%s sisi %s — ambil perangkat dengan G lalu pasang (E)" % [pieces[2], pieces[1]])
-		else:
-			_hud.set_prompt_text("Arahkan ke pintu, panel samping, atau slot U rack.")
+		_hud.set_prompt_text("%s - buka tampilan rack (E)" % _rack.get("display_name"))
 	elif _is_carryable(target):
 		_hud.set_prompt_text("%s — Ambil (G)" % _get_display_name(target))
 	elif target == _switch or target == _switch24 or target == _pdu:
@@ -449,14 +922,14 @@ func _on_rack_panel_closed() -> void:
 
 func _describe_rack_part(part: String) -> String:
 	match part:
+		"front_handle":
+			return "Dipilih: gagang depan"
+		"rear_handle":
+			return "Dipilih: gagang belakang"
 		"front_door":
 			return "Dipilih: pintu depan"
 		"rear_door":
 			return "Dipilih: pintu belakang"
-		"panel_left":
-			return "Dipilih: panel kiri"
-		"panel_right":
-			return "Dipilih: panel kanan"
 	var pieces := part.split("_")
 	if pieces.size() >= 3 and pieces[0] == "slot":
 		return "Dipilih: slot U%s sisi %s" % [pieces[2], pieces[1]]
@@ -466,24 +939,29 @@ func _describe_rack_part(part: String) -> String:
 func _toggle_rack_door(side: String) -> void:
 	var door_states: Dictionary = _rack.get("doors")
 	var state: int = int(door_states[side])
-	var next_state: int
-	var action: String
 	if state == RackController.Door.LOCKED:
-		next_state = RackController.Door.CLOSED
-		action = "dibuka kuncinya"
-	elif state == RackController.Door.CLOSED:
-		next_state = RackController.Door.OPEN
-		action = "dibuka"
-	elif state == RackController.Door.OPEN:
-		next_state = RackController.Door.CLOSED_AFTER_OPEN
-		action = "ditutup"
-	else:
-		next_state = RackController.Door.LOCKED
-		action = "dikunci"
+		_hud.show_feedback("Pintu %s terkunci. Bidik gagangnya untuk membuka kunci." % side, true)
+		return
+	var next_state := RackController.Door.CLOSED if state == RackController.Door.OPEN else RackController.Door.OPEN
+	var action := "ditutup" if next_state == RackController.Door.CLOSED else "dibuka"
 	if bool(_rack.call("set_door", side, next_state)):
 		_hud.show_feedback("Pintu %s %s." % [side, action])
 	else:
 		_hud.show_feedback("State pintu rack tidak valid.", true)
+
+
+func _toggle_rack_handle(side: String) -> void:
+	var door_states: Dictionary = _rack.get("doors")
+	var state: int = int(door_states[side])
+	if state == RackController.Door.OPEN:
+		_hud.show_feedback("Tutup pintu %s sebelum menguncinya." % side, true)
+		return
+	var next_state := RackController.Door.CLOSED if state == RackController.Door.LOCKED else RackController.Door.LOCKED
+	var action := "dibuka kuncinya" if next_state == RackController.Door.CLOSED else "dikunci"
+	if bool(_rack.call("set_door", side, next_state)):
+		_hud.show_feedback("Pintu %s %s." % [side, action])
+	else:
+		_hud.show_feedback("State gagang rack tidak valid.", true)
 
 
 func _can_install_held_device() -> bool:
@@ -571,6 +1049,7 @@ func _confirm_rack_install() -> void:
 	_set_target_collidable(_held_node, true)
 	_held_node = null
 	_held_original_parent = null
+	_clear_held_origin()
 	_rack_install_mode = false
 	_hud.set_rack_install_mode(false)
 	_remove_placement_ghost()
@@ -589,6 +1068,22 @@ func _cancel_rack_install_mode() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _rack_zoom_active:
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var key := event as InputEventKey
+			if key.keycode == KEY_ESCAPE:
+				_exit_rack_zoom()
+				get_viewport().set_input_as_handled()
+			elif key.keycode == KEY_E:
+				_on_rack_zoom_tapped(get_viewport().get_visible_rect().size * 0.5)
+				get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP and (event as InputEventMouseButton).pressed:
+			_on_rack_zoom_focus_changed(float(_rack_zoom_bottom_u) + 6.5)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_DOWN and (event as InputEventMouseButton).pressed:
+			_on_rack_zoom_focus_changed(float(_rack_zoom_bottom_u) + 4.5)
+			get_viewport().set_input_as_handled()
+		return
 	if not _rack_install_mode or not (event is InputEventKey) or not (event as InputEventKey).pressed or (event as InputEventKey).echo:
 		return
 	if (event as InputEventKey).keycode == KEY_PAGEUP:
@@ -621,6 +1116,7 @@ func _install_held_device(part: String) -> void:
 	_set_target_collidable(_held_node, true)
 	_held_node = null
 	_held_original_parent = null
+	_clear_held_origin()
 	_remove_placement_ghost()
 	_refresh_held_text()
 	_hud.show_feedback("%s dipasang di U%d sisi %s." % [device_name, unit, side])

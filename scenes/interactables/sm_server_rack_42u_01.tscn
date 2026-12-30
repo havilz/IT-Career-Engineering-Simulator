@@ -1,10 +1,19 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/presentation/world/rack_controller.gd" id="1_controller"]
 [ext_resource type="PackedScene" path="res://assets/models/rack-42U/Server_Rack_42U.glb" id="2_model"]
 
 [sub_resource type="BoxShape3D" id="Shape_rack_body"]
 size = Vector3(0.62, 1.99, 1.07)
+
+[sub_resource type="BoxShape3D" id="Shape_open_post"]
+size = Vector3(0.045, 1.99, 0.045)
+
+[sub_resource type="BoxShape3D" id="Shape_open_width_rail"]
+size = Vector3(0.62, 0.05, 0.045)
+
+[sub_resource type="BoxShape3D" id="Shape_open_depth_rail"]
+size = Vector3(0.045, 0.05, 1.07)
 
 [node name="SM_ServerRack_42U_01" type="Node3D"]
 script = ExtResource("1_controller")
@@ -16,5 +25,65 @@ position = Vector3(0, 0.995, 0)
 collision_layer = 2
 collision_mask = 0
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="RackBody"]
+[node name="CabinetEnvelopeCollision" type="CollisionShape3D" parent="RackBody"]
 shape = SubResource("Shape_rack_body")
+
+[node name="OpenFrameCollisionPostFrontLeft" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(-0.275, 0, 0.51)
+disabled = true
+shape = SubResource("Shape_open_post")
+
+[node name="OpenFrameCollisionPostFrontRight" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0.275, 0, 0.51)
+disabled = true
+shape = SubResource("Shape_open_post")
+
+[node name="OpenFrameCollisionPostRearLeft" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(-0.275, 0, -0.51)
+disabled = true
+shape = SubResource("Shape_open_post")
+
+[node name="OpenFrameCollisionPostRearRight" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0.275, 0, -0.51)
+disabled = true
+shape = SubResource("Shape_open_post")
+
+[node name="OpenFrameCollisionFrontTop" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0, 0.97, 0.51)
+disabled = true
+shape = SubResource("Shape_open_width_rail")
+
+[node name="OpenFrameCollisionFrontBottom" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0, -0.97, 0.51)
+disabled = true
+shape = SubResource("Shape_open_width_rail")
+
+[node name="OpenFrameCollisionRearTop" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0, 0.97, -0.51)
+disabled = true
+shape = SubResource("Shape_open_width_rail")
+
+[node name="OpenFrameCollisionRearBottom" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0, -0.97, -0.51)
+disabled = true
+shape = SubResource("Shape_open_width_rail")
+
+[node name="OpenFrameCollisionLeftTop" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(-0.275, 0.97, 0)
+disabled = true
+shape = SubResource("Shape_open_depth_rail")
+
+[node name="OpenFrameCollisionLeftBottom" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(-0.275, -0.97, 0)
+disabled = true
+shape = SubResource("Shape_open_depth_rail")
+
+[node name="OpenFrameCollisionRightTop" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0.275, 0.97, 0)
+disabled = true
+shape = SubResource("Shape_open_depth_rail")
+
+[node name="OpenFrameCollisionRightBottom" type="CollisionShape3D" parent="RackBody"]
+position = Vector3(0.275, -0.97, 0)
+disabled = true
+shape = SubResource("Shape_open_depth_rail")

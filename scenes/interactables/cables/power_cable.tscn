@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/world/cables/power_cable.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/kabel-daya/power_plugs.glb" id="2_plugs"]
+
+[sub_resource type="SphereShape3D" id="Sphere_pickup"]
+radius = 0.18
+
+[node name="PowerCableC13C14" type="Node3D"]
+script = ExtResource("1_script")
+plug_scene = ExtResource("2_plugs")
+display_name = "Kabel Daya C13–C14"
+length = 1.0
+color = Color(0.03, 0.03, 0.035, 1)
+
+[node name="InteractionBody" type="Area3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="PickupShape" type="CollisionShape3D" parent="InteractionBody"]
+position = Vector3(0, 0.08, 0)
+shape = SubResource("Sphere_pickup")

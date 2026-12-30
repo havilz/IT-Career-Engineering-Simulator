@@ -37,7 +37,7 @@ Menjalankan: `npx vite --host 127.0.0.1`
 | Tertutup, tidak terkunci | `closed` / `Door.CLOSED` | tertutup, gagang miring |
 | Terbuka | `open` / `Door.OPEN` | pintu berayun keluar |
 
-Urutan wajib: **terkunci ↔ tertutup ↔ terbuka**. Melompat dari terkunci ke terbuka (atau sebaliknya) ditolak dan mengembalikan `false`. Pintu belakang terdiri dari dua daun yang bergerak bersamaan.
+Alur: **LOCKED ↔ CLOSED ↔ OPEN**. Bidik gagang untuk mengunci atau membuka kunci saat pintu tertutup. Bidik daun pintu untuk membuka atau menutupnya; pintu yang terkunci harus dibuka kuncinya melalui gagang lebih dulu. Pintu depan dan belakang punya state terpisah. Pintu belakang terdiri dari dua daun yang bergerak bersamaan.
 
 ## Memasang perangkat
 
@@ -70,13 +70,15 @@ Sisi bawaan `install` adalah depan. Depan dan belakang dihitung terpisah, jadi s
 
 Prefab `res://scenes/interactables/sm_server_rack_42u_01.tscn` memakai controller dari `Rack-42U/rack_controller.gd`, yang disalin ke `src/presentation/world/rack_controller.gd`.
 
-- Arahkan ke gagang depan/belakang dan tekan `E` berulang untuk urutan `LOCKED → CLOSED → OPEN → CLOSED_AFTER_OPEN → LOCKED`: buka kunci, buka pintu, tutup pintu, lalu kunci. Area bidik mengikuti node gagang ketika pintu bergerak dan diperbesar agar lebih mudah dipilih.
-- Arahkan ke panel kiri/kanan lalu tekan `E` untuk melepas atau memasangnya kembali.
-- Untuk memasang perangkat, ambil switch 24-port atau PDU dengan `G`, buka pintu sisi yang dipakai, arahkan ke rack, lalu tekan `E` untuk masuk mode pemasangan. Ghost perangkat akan snap ke U kosong paling atas. Scroll mouse atau geser vertikal pada area pandang untuk memilih U (Page Up/Page Down juga tersedia); `E` memasang dan `G` membatalkan. Slot terisi dilewati saat memilih U.
+- Di world, tombol `Interaksi` / `E` membuka tampilan rack dan tidak mengubah state pintu. Kamera memilih sisi berdasarkan posisi karakter; tombol sisi di header memutar tampilan depan/belakang.
+- Pada cabinet, tampilan penuh memperlihatkan daun pintu dan gagang. Sentuh gagang untuk mengunci/membuka kunci, atau sentuh daun pintu untuk membuka jika sudah tidak terkunci. Setelah animasi buka selesai, kamera menampilkan sekitar 12U; slider U1–U42 di tepi dan geser vertikal mengubah rentang yang terlihat. `Tutup pintu` menutup daun dan kembali ke tampilan penuh; `Kembali` keluar tanpa mengubah state pintu.
+- Varian `OPEN_RACK` langsung membuka tampilan sekitar 12U. Selama zoom, karakter, analog, reticle, dan panel dunia disembunyikan.
+- Panel samping cabinet permanen dan tidak memiliki area interaksi. Varian `OPEN_RACK` menyembunyikan panel samping, daun pintu, serta gagangnya.
+- Mekanisme pemasangan perangkat masih memakai mode ghost lama; alurnya akan diperbarui pada bagian D.
 - Arahkan ke perangkat yang terpasang lalu tekan `G` untuk melepasnya dari rack ke tangan.
 - Switch 8-port tidak dapat dipasang langsung karena panjangnya 268 mm; perlu tray atau bracket.
 
 ## Status verifikasi
 
 - Ukuran luar sesuai datasheet. Posisi rail, pintu, gagang, roda, dan panel masih perkiraan.
-- `src/presentation/world/rack_controller.gd` dipakai oleh prefab `scenes/interactables/sm_server_rack_42u_01.tscn`. Target interaksi rack mencakup pintu, panel, dan slot; pemasangan game memakai mode ghost agar player tidak perlu membidik slot kecil satu per satu.
+- `src/presentation/world/rack_controller.gd` dipakai oleh prefab `scenes/interactables/sm_server_rack_42u_01.tscn`. Area interaksi rack mencakup gagang, pintu, dan slot U; panel samping cabinet tidak interaktif.

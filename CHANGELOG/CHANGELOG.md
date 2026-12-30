@@ -7,11 +7,21 @@ Format mengikuti gaya *Keep a Changelog* (`Added`, `Changed`, `Fixed`, `Verified
 
 ## [Unreleased] — Phase 4–6: Virtual OS, Jobs/Career, Persistence & Vertical Slice Hub
 
+### 2026-12-29
+
+#### Added
+- **Aset kabel untuk world:** menambahkan prefab terpisah untuk kabel LAN RJ45 dan kabel daya C13–C14, memakai model konektor serta controller kabel dari folder aset masing-masing. Keduanya muncul sebagai benda yang bisa dipungut dan ditaruh di `scenes/world/world.tscn`; tidak ada sambungan port atau perubahan simulasi daya/jaringan.
+- **Varian rak 42U:** satu GLB mendukung `CABINET` dan `OPEN_RACK`. Varian open rack menyembunyikan pintu, gagang, dan panel samping; memakai collision tipis untuk rangka. Panel samping cabinet dibuat permanen dan tidak lagi punya area/aksi interaksi.
+- **State pintu rack:** state disederhanakan ke `LOCKED`, `CLOSED`, dan `OPEN`; gagang mengganti kunci, sedangkan daun pintu membuka/menutup. Front dan rear tetap berdiri sendiri, dengan area bidik yang mengikuti bagian bergerak.
+- **Zoom tampilan rack:** tombol interaksi membuka kamera ortografik sementara ke sisi rack yang menghadap karakter, tanpa mengubah pintu. Tampilan cabinet beralih antara seluruh rack dan jendela sekitar 12U; panel U1–U42 menggeser jendela, tombol sisi memutar depan/belakang, dan pintu menyembunyikan daun setelah animasi buka selesai. Selama zoom, karakter dan HUD dunia berhenti/sembunyi; `Kembali` memulihkan kamera serta state pintu.
+
 ### 2026-12-28
 
 #### Changed
 - **Model karakter player:** `scenes/characters/player.tscn` sekarang memakai `assets/models/human/male.glb`; model GLB lama dihapus dari folder aset. Node `Model`, collision, kamera isometrik, `HoldAnchor`, dan script `assets/models/human/character_controller.gd` dipertahankan. Nama animasi pada GLB cocok dengan animasi yang sudah dipakai controller (`idle`, `walk`, `run`, `sit_floor`, `sit_chair`). README aset terbaru disalin ke `assets/models/human/README.md` dan nama file disesuaikan.
-- **Kontrol analog mobile:** analog kiri menggerakkan karakter, analog kanan mengatur arah hadap dan menggeser ghost penempatan secara bebas saat membawa objek. Tombol aksi lama dan panel pemilihan rack tetap disembunyikan.
+- **Kontrol analog mobile:** analog kiri menggerakkan karakter, analog kanan mengatur arah hadap dan menggeser ghost penempatan secara bebas saat membawa objek. Tombol aksi statis lama dan panel pemilihan rack tetap disembunyikan.
+- **Aksi kontekstual mobile:** tombol **Ambil**, **Taruh**, **Interaksi**, **Pasang**, dan **Batal** muncul sesuai target serta state tangan/rack. Batal mengembalikan objek ke parent dan transform asal, termasuk slot rack asal.
+- **Panel objek sekitar mobile:** menu **Di Sekitar** menampilkan objek interactable dalam jangkauan yang tidak terhalang collision, memberi highlight hijau pada pilihan, dan menampilkan **Ambil**, **Nyalakan/Matikan**, atau **Periksa** sesuai jenis serta state objek. Aksi ambil memakai batas satu objek di tangan; tombol Ambil sementara di HUD untuk objek luar rack dihapus.
 
 ### 2026-12-27
 

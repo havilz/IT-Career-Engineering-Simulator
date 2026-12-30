@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://src/presentation/ui/target_reticle.gd" id="2_target_reticle"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_network_switch_01.tscn" id="3_switch"]
@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_server_rack_42u_01.tscn" id="10_rack"]
 [ext_resource type="PackedScene" path="res://scenes/interactables/sm_pdu_ap7921b_01.tscn" id="11_pdu"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="12_player"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/cables/rj45_cable.tscn" id="13_rj45_cable"]
+[ext_resource type="PackedScene" path="res://scenes/interactables/cables/power_cable.tscn" id="14_power_cable"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_room"]
 albedo_color = Color(0.48, 0.52, 0.58, 1)
@@ -116,6 +118,14 @@ position = Vector3(2.25, 0, -3.5)
 
 [node name="Pdu" parent="." instance=ExtResource("11_pdu")]
 position = Vector3(1.25, 0.055, -1.1)
+
+[node name="CablesRoot" type="Node3D" parent="."]
+
+[node name="RJ45Cable" parent="CablesRoot" instance=ExtResource("13_rj45_cable")]
+position = Vector3(-0.9, 0.02, -1.35)
+
+[node name="PowerCable" parent="CablesRoot" instance=ExtResource("14_power_cable")]
+position = Vector3(1.75, 0.02, -0.55)
 
 [node name="Player" parent="." instance=ExtResource("12_player")]
 
