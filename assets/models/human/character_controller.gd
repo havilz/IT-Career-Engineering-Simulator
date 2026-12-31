@@ -83,11 +83,10 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if anim == null:
 		return
-	var look_input := get_look_input()
-	if look_input.length_squared() > 0.01:
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(look_input.x, look_input.y), 10.0 * delta)
-	elif moving:
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(input_vec.x, input_vec.y), 10.0 * delta)
+	if moving:
+		var world_direction := _get_world_move_direction(input_vec)
+		var local_direction := global_basis.inverse() * world_direction
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(local_direction.x, local_direction.z), 10.0 * delta)
 	if not is_on_floor():
 		anim.speed_scale = 0.3
 		return
@@ -96,6 +95,16 @@ func _physics_process(delta: float) -> void:
 	if moving:
 		state = "run" if running else "walk"
 	_play_animation(state)
+
+
+func _get_world_move_direction(input_vec: Vector2) -> Vector3:
+	var screen_right := _camera.global_basis.x
+	screen_right.y = 0.0
+	screen_right = screen_right.normalized()
+	var screen_up := -_camera.global_basis.z
+	screen_up.y = 0.0
+	screen_up = screen_up.normalized()
+	return (screen_right * input_vec.x + screen_up * -input_vec.y).normalized()
 
 func request_interact() -> void:
 	if duduk != "":

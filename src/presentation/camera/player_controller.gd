@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 
 	var input_vec: Vector2 = _get_combined_move_input()
-	var direction: Vector3 = (transform.basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
+	var direction: Vector3 = _get_world_move_direction(input_vec)
 	if direction.length_squared() > 0.001:
 		velocity.x = direction.x * move_speed
 		velocity.z = direction.z * move_speed
@@ -97,6 +97,10 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 	_update_focus_target()
+
+
+func _get_world_move_direction(input_vec: Vector2) -> Vector3:
+	return (transform.basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 
 
 func set_move_input(move_vec: Vector2) -> void:

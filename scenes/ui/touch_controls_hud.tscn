@@ -30,7 +30,7 @@ corner_radius_bottom_left = 28
 layer = 2
 script = ExtResource("1_hud")
 
-[node name="LookZone" type="Control" parent="." unique_name_in_owner=true]
+[node name="WorldTouchArea" type="Control" parent="." unique_name_in_owner=true]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -60,35 +60,6 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("AnalogBase")
 
 [node name="MoveKnob" type="Panel" parent="MovePad" unique_name_in_owner=true]
-position = Vector2(52, 52)
-size = Vector2(56, 56)
-mouse_filter = 2
-theme_override_styles/panel = SubResource("AnalogKnob")
-
-[node name="LookPad" type="Control" parent="." unique_name_in_owner=true]
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -184.0
-offset_top = -184.0
-offset_right = -24.0
-offset_bottom = -24.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 0
-
-[node name="LookPadBackground" type="Panel" parent="LookPad"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("AnalogBase")
-
-[node name="LookKnob" type="Panel" parent="LookPad" unique_name_in_owner=true]
 position = Vector2(52, 52)
 size = Vector2(56, 56)
 mouse_filter = 2

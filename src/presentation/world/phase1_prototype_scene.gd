@@ -26,8 +26,6 @@ func _ready() -> void:
 	_player.camera_mode_changed.connect(_on_camera_mode_changed)
 
 	_hud.move_input_changed.connect(_player.set_move_input)
-	_hud.look_delta_emitted.connect(func(d: Vector2) -> void: _player.add_look_delta(d))
-	_hud.look_input_changed.connect(_player.set_look_input)
 	_hud.interact_pressed.connect(_player.request_interact)
 	_hud.drop_pressed.connect(_player.request_drop)
 	_hud.jump_pressed.connect(_player.request_jump)
